@@ -244,6 +244,9 @@ namespace RainWorldDesktopPet.AI
         private bool specialTransitionFreestyle;
         private long specialTransitionTargetSurfaceId;
         private int artificerFreestyleCooldownTicks;
+        // Shared ability pacing: after an explosive jump, tongue shot or spear
+        // throw, the pet waits this long before choosing its ability again.
+        private int abilityRestTicks;
         private bool saintTransitionArmed;
         private bool saintTransitionFreestyle;
         private bool saintAwaitingJumpRelease;
@@ -448,6 +451,7 @@ namespace RainWorldDesktopPet.AI
             if (freeRoamRetargetCountdown > 0) freeRoamRetargetCountdown--;
             if (directionCommitmentTicks > 0) directionCommitmentTicks--;
             if (artificerFreestyleCooldownTicks > 0) artificerFreestyleCooldownTicks--;
+            if (abilityRestTicks > 0) abilityRestTicks--;
             if (saintFreestyleCooldownTicks > 0) saintFreestyleCooldownTicks--;
             if (saintTongueIntentCountdownTicks > 0) saintTongueIntentCountdownTicks--;
             if (microCooldownTicks > 0) microCooldownTicks--;
@@ -775,8 +779,12 @@ namespace RainWorldDesktopPet.AI
         {
             TransitionPlan.Clear();
             Vec2 center = slugcat.Center;
-            double maximumRange = slugcat.AbilityController is SaintAbilityController
-                ? 220.0 : (slugcat.AbilityController is ArtificerAbilityController ? 250.0 : 105.0);
+            // While resting after an ability use, plan only routes a normal
+            // jump can make, so the pet never commits to a gap it may not cross.
+            bool abilityRoutes = abilityRestTicks == 0;
+            bool saintRoutes = abilityRoutes && slugcat.AbilityController is SaintAbilityController;
+            bool artificerRoutes = abilityRoutes && slugcat.AbilityController is ArtificerAbilityController;
+            double maximumRange = saintRoutes ? 220.0 : (artificerRoutes ? 250.0 : 105.0);
             DesktopSurface best = null;
             Vec2 bestPoint = Vec2.Zero;
             double bestScore = double.MaxValue;
@@ -825,9 +833,9 @@ namespace RainWorldDesktopPet.AI
             TransitionPlan.TargetPoint = bestPoint;
             TransitionPlan.HorizontalDistance = bestPoint.X - center.X;
             TransitionPlan.VerticalDistance = bestPoint.Y - center.Y;
-            TransitionPlan.Mode = slugcat.AbilityController is SaintAbilityController
+            TransitionPlan.Mode = saintRoutes
                 ? PlatformTransitionMode.TongueSwing
-                : (slugcat.AbilityController is ArtificerAbilityController
+                : (artificerRoutes
                     ? PlatformTransitionMode.ExplosiveJump
                     : PlatformTransitionMode.StandardJump);
             return TransitionPlan;
@@ -882,7 +890,7 @@ namespace RainWorldDesktopPet.AI
             {
                 bool planned = RequiresExplosiveTransition();
                 bool freestyle = !planned && artificerFreestyleCooldownTicks == 0 &&
-                    CanFreestyleSpecial(context) &&
+                    abilityRestTicks == 0 && CanFreestyleSpecial(context) &&
                     random.NextDouble() < ArtificerFreestyleChance();
                 if (planned || freestyle)
                 {
@@ -909,6 +917,7 @@ namespace RainWorldDesktopPet.AI
                     : (TransitionPlan.HorizontalDistance < 0.0 ? -1 : 1);
                 ResetArtificerTransition();
                 Behavior = DesktopBehavior.ExplosiveJump;
+                BeginAbilityRest(slugcat);
                 input = new VirtualInput(direction, -1, true, true);
                 movementUrge = Math.Max(0.12, movementUrge - 0.16);
                 return true;
@@ -988,7 +997,8 @@ namespace RainWorldDesktopPet.AI
             if (saint.Mode != SaintTongueMode.Retracted) return false;
 
             if (!saintTransitionArmed && saintTongueIntentCountdownTicks <= 0 &&
-                saintFreestyleCooldownTicks == 0 && CanStartProactiveSaintTongue(context))
+                saintFreestyleCooldownTicks == 0 && abilityRestTicks == 0 &&
+                CanStartProactiveSaintTongue(context))
             {
                 saintTransitionArmed = true;
                 saintTransitionFreestyle = true;
@@ -1005,7 +1015,7 @@ namespace RainWorldDesktopPet.AI
             {
                 bool planned = RequiresTongueTransition();
                 bool freestyle = !planned && saintFreestyleCooldownTicks == 0 &&
-                    CanFreestyleSpecial(context) &&
+                    abilityRestTicks == 0 && CanFreestyleSpecial(context) &&
                     random.NextDouble() < SaintFreestyleChance();
                 if (planned || freestyle)
                 {
@@ -1049,6 +1059,7 @@ namespace RainWorldDesktopPet.AI
             saintTransitionFreestyle = false;
             saintAwaitingJumpRelease = false;
             Behavior = DesktopBehavior.TongueSwing;
+            BeginAbilityRest(slugcat);
             input = new VirtualInput(desiredDirection, 0, true, false);
             movementUrge = Math.Max(0.10, movementUrge - 0.12);
             return true;
@@ -1108,6 +1119,36 @@ namespace RainWorldDesktopPet.AI
             // The ability controllers still decide whether the original move can execute.
             return context.Grounded && !context.ObstacleAhead &&
                 context.EdgeDistance > 34.0;
+        }
+
+        /// <summary>
+        /// Default rest between autonomous ability uses (explosive jump, tongue
+        /// shot, spear throw), in seconds, for characters without their own
+        /// entry in AbilityRestConfig (the ability-rest.json config file).
+        /// </summary>
+        public static double AbilityRestMinimumSeconds
+        {
+            get { return AbilityRestConfig.DefaultMinimumSeconds; }
+            set { AbilityRestConfig.SetDefault(value, Math.Max(value, AbilityRestConfig.DefaultMaximumSeconds)); }
+        }
+        public static double AbilityRestMaximumSeconds
+        {
+            get { return AbilityRestConfig.DefaultMaximumSeconds; }
+            set { AbilityRestConfig.SetDefault(Math.Min(value, AbilityRestConfig.DefaultMinimumSeconds), value); }
+        }
+
+        /// <summary>True while the pet is still resting after its last ability use.</summary>
+        public bool AbilityResting { get { return abilityRestTicks > 0; } }
+
+        private void BeginAbilityRest(Slugcat slugcat)
+        {
+            double minimum;
+            double maximum;
+            AbilityRestConfig.Get(slugcat.SelectedSlugcat.Id, out minimum, out maximum);
+            // Pets that like their special move rest a little less.
+            double seconds = SampleCentered(minimum, maximum) *
+                MathUtil.Lerp(1.15, 0.85, traitSpecialUse);
+            abilityRestTicks = SecondsToTicks(seconds);
         }
 
         private double ArtificerFreestyleChance()
@@ -1173,7 +1214,8 @@ namespace RainWorldDesktopPet.AI
             {
                 case SpearmasterActionState.Idle:
                     spear.SetActionState(spearmasterState, spearmasterTarget);
-                    if (spearmasterStateTicks >= spearmasterIdleDuration)
+                    if (spearmasterStateTicks >= spearmasterIdleDuration &&
+                        abilityRestTicks == 0)
                     {
                         // Spearmaster always eventually performs its explicit
                         // extraction sequence; personality still varies how long it
@@ -1279,6 +1321,7 @@ namespace RainWorldDesktopPet.AI
                     if (spearmasterStateTicks > 1 || spear.HeldSpear == null)
                     {
                         spearmasterAutonomousThrow = false;
+                        BeginAbilityRest(slugcat);
                         spearmasterRecoveryDuration = 5;
                         ChangeSpearmasterState(SpearmasterActionState.Recovering);
                     }

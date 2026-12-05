@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AtlasImages } from "./atlas";
+import { loadAbilityRestConfig } from "./config";
 import { renderFrame } from "./renderer";
 import { loadSlugcatRuntime, type SlugcatApi } from "./runtime";
 
@@ -73,6 +74,7 @@ export default function SlugcatLayer({ pets, collide = false, onReady }: Props) 
       const api = await loadSlugcatRuntime();
       atlasesLoading ??= AtlasImages.load(api);
       const atlases = await atlasesLoading;
+      await loadAbilityRestConfig(api);
       const canvas = canvasRef.current;
       if (cancelled || !canvas) return;
       const ctx = canvas.getContext("2d")!;

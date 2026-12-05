@@ -36,6 +36,12 @@ namespace RainWorldDesktopPet
                         "Unknown unhandled error"));
                 };
 
+                // Per-character ability rest times (see AbilityRestConfig).
+                AbilityRestConfigFile.Load(delegate(string problem)
+                {
+                    LogException(new InvalidDataException(problem));
+                });
+
                 string explicitPath = ReadOption(args, "--rain-world");
                 RainWorldLocator locator = new RainWorldLocator();
                 RainWorldInstallation installation = locator.Locate(explicitPath);

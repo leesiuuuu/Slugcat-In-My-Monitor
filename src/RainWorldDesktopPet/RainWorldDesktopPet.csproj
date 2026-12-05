@@ -83,6 +83,7 @@
     <Compile Include="Audio\RainWorldSoundCatalog.cs" />
     <Compile Include="Audio\WaveOutVoice.cs" />
     <Compile Include="Audio\WavPcmReader.cs" />
+    <Compile Include="Core\AbilityRestConfigFile.cs" />
     <Compile Include="Core\AudioMuteSettings.cs" />
     <Compile Include="Core\AudioVolumeSettings.cs" />
     <Compile Include="Core\DesktopFoodManager.cs" />

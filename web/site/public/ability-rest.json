@@ -1,0 +1,6 @@
+{
+  "default": { "minSeconds": 15, "maxSeconds": 30 },
+  "artificer": { "minSeconds": 15, "maxSeconds": 30 },
+  "saint": { "minSeconds": 15, "maxSeconds": 30 },
+  "spearmaster": { "minSeconds": 15, "maxSeconds": 30 }
+}

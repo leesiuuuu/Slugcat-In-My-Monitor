@@ -72,6 +72,10 @@ namespace RainWorldDesktopPet.Tests
                 ArtificerOverheatIsOptional);
             run("Slugcats push each other apart only when pet collision is enabled",
                 PetCollisionIsOptional);
+            run("AI uses abilities every now and then, resting between uses",
+                AbilityUsesArePaced);
+            run("Ability rest times can be set per character from config JSON",
+                AbilityRestConfigPerCharacter);
             run("Gourmand AI does not fabricate a fall-roll diagonal",
                 GourmandAiDoesNotForceFallRoll);
             run("SlugNPC-inspired AI keeps per-slugcat personalities",
@@ -346,6 +350,109 @@ namespace RainWorldDesktopPet.Tests
             BodyChunk hipsB = b.Slugcat.BodyChunks[1];
             minimum = hipsA.Radius + hipsB.Radius;
             return Vec2.Distance(hipsA.Position, hipsB.Position);
+        }
+
+        private static void AbilityUsesArePaced()
+        {
+            // Personality can shorten the rest to 85% of the minimum.
+            int minimumGap = (int)(DesktopPetAI.AbilityRestMinimumSeconds * 0.85 *
+                SimulationConstants.LogicTicksPerSecond);
+            SlugcatId[] ids = { SlugcatId.Artificer, SlugcatId.Saint, SlugcatId.SpearMaster };
+            for (int k = 0; k < ids.Length; k++)
+            {
+                List<long> uses = RecordAbilityUses(ids[k], 3 * 60);
+                True(uses.Count >= 1, ids[k] + " still uses its ability (" + uses.Count + " uses)");
+                for (int i = 1; i < uses.Count; i++)
+                {
+                    long gap = uses[i] - uses[i - 1];
+                    True(gap >= minimumGap, ids[k] + " rested only " + gap + " ticks between uses");
+                }
+            }
+        }
+
+        private static void AbilityRestConfigPerCharacter()
+        {
+            try
+            {
+                List<string> problems = new List<string>();
+                int applied = AbilityRestConfigFile.Apply(
+                    "{ \"default\": { \"minSeconds\": 5, \"maxSeconds\": 6 }," +
+                    "  \"saint\": { \"minSeconds\": 60, \"maxSeconds\": 90 }," +
+                    "  \"spearmaster\": { \"minSeconds\": 0, \"maxSeconds\": 0 }," +
+                    "  \"lizard\": { \"minSeconds\": 1, \"maxSeconds\": 2 }," +
+                    "  \"artificer\": { \"minSeconds\": 3 } }", problems.Add);
+                Equal(3, applied, "valid entries applied");
+                Equal(2, problems.Count, "unknown character and missing max are reported");
+
+                double min, max;
+                AbilityRestConfig.Get(SlugcatId.Saint, out min, out max);
+                True(min == 60.0 && max == 90.0, "Saint uses its own entry");
+                AbilityRestConfig.Get(SlugcatId.SpearMaster, out min, out max);
+                True(min == 0.0 && max == 0.0, "0/0 disables Spearmaster's rest");
+                AbilityRestConfig.Get(SlugcatId.Artificer, out min, out max);
+                True(min == 5.0 && max == 6.0, "invalid Artificer entry falls back to default");
+
+                // A Saint configured for a 60 s minimum rest never shoots
+                // twice within 51 s (personality can shorten it to 85%).
+                List<long> uses = RecordAbilityUses(SlugcatId.Saint, 3 * 60);
+                for (int i = 1; i < uses.Count; i++)
+                    True(uses[i] - uses[i - 1] >= 51 * SimulationConstants.LogicTicksPerSecond,
+                        "Saint config rest respected");
+            }
+            finally
+            {
+                AbilityRestConfig.Reset();
+            }
+        }
+
+        // Runs one autonomous pet on a floor with a few ledges and returns the
+        // ticks at which it started an ability use.
+        private static List<long> RecordAbilityUses(SlugcatId id, int seconds)
+        {
+            MonitorInfo monitor = new MonitorInfo("FLOOR",
+                new Rectangle(0, 0, 1600, 1000), new Rectangle(0, 0, 1600, 1000), true);
+            DesktopWindowSnapshot[] ledges =
+            {
+                new DesktopWindowSnapshot { Handle = new IntPtr(1), Bounds = new Rectangle(150, 760, 300, 40), Title = "a" },
+                new DesktopWindowSnapshot { Handle = new IntPtr(2), Bounds = new Rectangle(650, 640, 300, 40), Title = "b" },
+                new DesktopWindowSnapshot { Handle = new IntPtr(3), Bounds = new Rectangle(1150, 760, 300, 40), Title = "c" }
+            };
+            DesktopCollisionWorld world = CreateWorld(monitor, ledges);
+            Vec2 spawn = new Vec2(DesktopWorldTransform.ToSimulationLength(800.0),
+                FindFloorY(world) - SimulationConstants.HipsChunkRadius - 0.5);
+            PetSimulation pet = new PetSimulation(world, spawn, id, 4242, 0, null);
+            List<long> uses = new List<long>();
+            int lastHeat = 0;
+            bool tongueOut = false;
+            int thrown = 0;
+            double now = 0.0;
+            for (int tick = 0; tick < seconds * SimulationConstants.LogicTicksPerSecond; tick++)
+            {
+                now += SimulationConstants.LogicStepSeconds;
+                pet.Advance(SimulationConstants.LogicStepSeconds, now);
+                ArtificerAbilityController artificer = pet.Slugcat.AbilityController as ArtificerAbilityController;
+                SaintAbilityController saint = pet.Slugcat.AbilityController as SaintAbilityController;
+                if (artificer != null)
+                {
+                    if (artificer.ExplosiveJumpCounter > lastHeat) uses.Add(tick);
+                    lastHeat = artificer.ExplosiveJumpCounter;
+                }
+                else if (saint != null)
+                {
+                    bool out_ = saint.Mode != SaintTongueMode.Retracted;
+                    if (out_ && !tongueOut) uses.Add(tick);
+                    tongueOut = out_;
+                }
+                else
+                {
+                    int count = 0;
+                    for (int s = 0; s < pet.Slugcat.Spears.Count; s++)
+                        if (pet.Slugcat.Spears[s].Mode != DesktopSpearMode.Held) count++;
+                    if (count > thrown) uses.Add(tick);
+                    thrown = count;
+                }
+            }
+            return uses;
         }
 
         private static void GourmandAiDoesNotForceFallRoll()

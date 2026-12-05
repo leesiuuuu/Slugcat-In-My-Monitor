@@ -12,6 +12,8 @@ export interface SlugcatApi {
   RemovePet(id: number): void;
   /** Whether Slugcats bump into each other (off by default). */
   SetPetCollision(enabled: boolean): void;
+  /** One ability-rest entry ("default" or a character); false for an unknown key. */
+  SetAbilityRest(key: string, minSeconds: number, maxSeconds: number): boolean;
   SetSlugcat(id: number, slugcat: string): void;
   /** "Small" | "Normal" | "Large" */
   SetSize(id: number, size: string): void;

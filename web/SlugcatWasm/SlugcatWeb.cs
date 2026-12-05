@@ -97,6 +97,16 @@ namespace SlugcatWasm
             return id;
         }
 
+        /// <summary>
+        /// One ability-rest config entry ("default" or a character name such as
+        /// artificer, saint, spearmaster). Returns false for an unknown key.
+        /// </summary>
+        [JSExport]
+        public static bool SetAbilityRest(string key, double minSeconds, double maxSeconds)
+        {
+            return AbilityRestConfig.TrySet(key, minSeconds, maxSeconds);
+        }
+
         /// <summary>Whether Slugcats bump into each other (off by default).</summary>
         [JSExport]
         public static void SetPetCollision(bool enabled)
