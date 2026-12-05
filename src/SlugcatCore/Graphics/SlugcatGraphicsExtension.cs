@@ -46,7 +46,7 @@ namespace RainWorldDesktopPet.Graphics
     internal static class SlugcatGraphicsExtensionFactory
     {
         public static ISlugcatGraphicsExtension[] Create(SlugcatGraphicsProfile profile,
-            Slugcat slugcat, RainWorldAtlasSet atlas)
+            Slugcat slugcat, ISpriteCatalog atlas)
         {
             switch (profile.ExtensionKind)
             {
@@ -76,12 +76,12 @@ namespace RainWorldDesktopPet.Graphics
         private readonly Vec2[] targets = new Vec2[6];
         private readonly double graphicHeight;
 
-        public RivuletGillsExtension(Slugcat slugcat, RainWorldAtlasSet atlas)
+        public RivuletGillsExtension(Slugcat slugcat, ISpriteCatalog atlas)
         {
             double sourceHeight = 1.0;
-            AtlasSprite sprite;
-            if (atlas != null && atlas.TryGet("LizardScaleA3", out sprite))
-                sourceHeight = sprite.Element.SourceSize.Height;
+            AtlasElement element;
+            if (atlas != null && atlas.TryGetElement("LizardScaleA3", out element))
+                sourceHeight = element.SourceSize.Height;
             graphicHeight = Math.Max(1.0, sourceHeight);
             Vec2 root = slugcat.BodyChunks[0].Position;
             for (int i = 0; i < scales.Length; i++)

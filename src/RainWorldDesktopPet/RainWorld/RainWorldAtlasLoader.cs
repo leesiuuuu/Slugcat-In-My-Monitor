@@ -45,8 +45,16 @@ namespace RainWorldDesktopPet.RainWorld
         public AtlasElement Element;
     }
 
-    public sealed class RainWorldAtlasSet : IDisposable
+    public sealed class RainWorldAtlasSet : IDisposable, ISpriteCatalog
     {
+        bool ISpriteCatalog.TryGetElement(string name, out AtlasElement element)
+        {
+            AtlasSprite sprite;
+            bool found = TryGet(name, out sprite);
+            element = found ? sprite.Element : null;
+            return found;
+        }
+
         private sealed class SharedAtlasStorage
         {
             public readonly List<RainWorldAtlas> Atlases = new List<RainWorldAtlas>();

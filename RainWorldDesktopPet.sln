@@ -5,6 +5,8 @@ VisualStudioVersion = 12.0.21005.1
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SlugcatInMyMonitor", "src\RainWorldDesktopPet\RainWorldDesktopPet.csproj", "{5366F87C-7531-4776-A723-1B43D0E48987}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SlugcatCore", "src\SlugcatCore\SlugcatCore.csproj", "{843E1192-445E-4E37-A080-04574C90A317}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RainWorldDesktopPet.Tests", "tests\RainWorldDesktopPet.Tests\RainWorldDesktopPet.Tests.csproj", "{D199D1C1-37EF-4BD5-9CC8-52DB77E0E35B}"
 EndProject
 Global
@@ -17,6 +19,10 @@ Global
 		{5366F87C-7531-4776-A723-1B43D0E48987}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{5366F87C-7531-4776-A723-1B43D0E48987}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{5366F87C-7531-4776-A723-1B43D0E48987}.Release|Any CPU.Build.0 = Release|Any CPU
+		{843E1192-445E-4E37-A080-04574C90A317}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{843E1192-445E-4E37-A080-04574C90A317}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{843E1192-445E-4E37-A080-04574C90A317}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{843E1192-445E-4E37-A080-04574C90A317}.Release|Any CPU.Build.0 = Release|Any CPU
 		{D199D1C1-37EF-4BD5-9CC8-52DB77E0E35B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{D199D1C1-37EF-4BD5-9CC8-52DB77E0E35B}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D199D1C1-37EF-4BD5-9CC8-52DB77E0E35B}.Release|Any CPU.ActiveCfg = Release|Any CPU

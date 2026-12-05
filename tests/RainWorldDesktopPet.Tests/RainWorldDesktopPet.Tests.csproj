@@ -59,6 +59,10 @@
     </None>
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\SlugcatCore\SlugcatCore.csproj">
+      <Project>{843E1192-445E-4E37-A080-04574C90A317}</Project>
+      <Name>SlugcatCore</Name>
+    </ProjectReference>
     <ProjectReference Include="..\..\src\RainWorldDesktopPet\RainWorldDesktopPet.csproj">
       <Project>{5366F87C-7531-4776-A723-1B43D0E48987}</Project>
       <Name>SlugcatInMyMonitor</Name>

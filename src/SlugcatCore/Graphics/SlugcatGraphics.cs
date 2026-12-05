@@ -20,7 +20,7 @@ namespace RainWorldDesktopPet.Graphics
         private ProceduralTail tail;
         private SlugcatGraphicsProfile graphicsProfile;
         private ISlugcatGraphicsExtension[] extensions;
-        private RainWorldAtlasSet atlas;
+        private ISpriteCatalog atlas;
         private readonly SlugcatPose renderPose;
         private readonly Random graphicsRandom = new Random();
         private readonly Vec2[,] drawPositions = new Vec2[2, 2];
@@ -61,7 +61,7 @@ namespace RainWorldDesktopPet.Graphics
         }
 
         public SlugcatGraphics(Slugcat slugcat, SlugcatGraphicsProfile profile,
-            RainWorldAtlasSet atlas)
+            ISpriteCatalog atlas)
         {
             this.slugcat = slugcat;
             Vec2 chest = slugcat.BodyChunks[0].Position;
@@ -138,7 +138,7 @@ namespace RainWorldDesktopPet.Graphics
             partColors.Clear();
         }
 
-        public void SetGraphicsProfile(SlugcatGraphicsProfile profile, RainWorldAtlasSet sourceAtlas)
+        public void SetGraphicsProfile(SlugcatGraphicsProfile profile, ISpriteCatalog sourceAtlas)
         {
             if (profile == null) throw new ArgumentNullException("profile");
             ProceduralTail previous = tail;
@@ -174,7 +174,7 @@ namespace RainWorldDesktopPet.Graphics
             for (int i = 0; i < extraCount; i++) renderPose.ExtraParts[i] = new ExtraGraphicsPartPose();
         }
 
-        public void SetVisualProfile(SlugcatVisualProfile profile, RainWorldAtlasSet sourceAtlas)
+        public void SetVisualProfile(SlugcatVisualProfile profile, ISpriteCatalog sourceAtlas)
         {
             SetGraphicsProfile(profile, sourceAtlas);
         }
@@ -924,7 +924,7 @@ namespace RainWorldDesktopPet.Graphics
             pose.CharacterOrigin = pose.ChunkRender[1];
             pose.CharacterRenderScale = SimulationConstants.CharacterRenderScale;
             pose.TailRoot = (pose.Hips * 3.0 + pose.Chest) / 4.0;
-            OriginalFaceState face = SpriteRenderer.ResolveOriginalFaceState(pose);
+            OriginalFaceState face = SlugcatSpriteMath.ResolveOriginalFaceState(pose);
             pose.SelectedFaceElement = face.FaceElement;
             pose.FacePosition = face.FacePosition;
             pose.FaceRotation = face.FaceRotation;
@@ -938,10 +938,10 @@ namespace RainWorldDesktopPet.Graphics
             pose.TailMeshVertexCount = 15;
             for (int i = 0; i < 2; i++)
             {
-                pose.ArmShoulders[i] = SpriteRenderer.ComputeArmShoulder(pose, i);
+                pose.ArmShoulders[i] = SlugcatSpriteMath.ComputeArmShoulder(pose, i);
                 pose.ArmDirections[i] = (pose.ArmShoulders[i] - pose.Hands[i]).Normalized;
-                pose.ArmRotations[i] = SpriteRenderer.ComputeArmRotation(pose, i);
-                pose.ArmScaleY[i] = SpriteRenderer.ComputeArmScaleY(pose, i);
+                pose.ArmRotations[i] = SlugcatSpriteMath.ComputeArmRotation(pose, i);
+                pose.ArmScaleY[i] = SlugcatSpriteMath.ComputeArmScaleY(pose, i);
             }
             int extraIndex = 0;
             for (int i = 0; i < extensions.Length; i++)

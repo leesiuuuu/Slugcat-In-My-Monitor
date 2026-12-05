@@ -48,7 +48,7 @@ namespace RainWorldDesktopPet.Physics
             public int End;
         }
 
-        private readonly WindowEnumerator windowEnumerator;
+        private readonly IDesktopEnvironment environment;
         private readonly List<DesktopSurface> surfaces = new List<DesktopSurface>(128);
         private readonly Dictionary<long, CachedWindow> cachedWindows = new Dictionary<long, CachedWindow>();
         private readonly Dictionary<long, Vec2> latestDeltas = new Dictionary<long, Vec2>();
@@ -62,11 +62,11 @@ namespace RainWorldDesktopPet.Physics
         private PendingRefresh pendingRefresh;
         private int refreshInFlight;
 
-        public DesktopCollisionWorld(WindowEnumerator windowEnumerator)
+        public DesktopCollisionWorld(IDesktopEnvironment environment)
         {
-            this.windowEnumerator = windowEnumerator;
-            virtualBounds = MonitorManager.GetVirtualBounds();
-            monitors = MonitorManager.GetMonitors();
+            this.environment = environment;
+            virtualBounds = environment.GetVirtualBounds();
+            monitors = environment.GetMonitors();
             currentSnapshot = new DesktopCollisionSnapshot(0, surfaces, monitors);
         }
 
@@ -96,7 +96,7 @@ namespace RainWorldDesktopPet.Physics
         internal LiveWindowTranslationResult ApplyLiveWindowTranslation(IntPtr handle)
         {
             Rectangle bounds;
-            if (!windowEnumerator.TryGetWindowBounds(handle, out bounds))
+            if (!environment.TryGetWindowBounds(handle, out bounds))
                 return cachedWindows.ContainsKey(handle.ToInt64())
                     ? LiveWindowTranslationResult.RequiresFullRefresh
                     : LiveWindowTranslationResult.Unchanged;
@@ -150,8 +150,8 @@ namespace RainWorldDesktopPet.Physics
 
         public void Refresh(IntPtr overlayHandle)
         {
-            IList<DesktopWindowSnapshot> windows = windowEnumerator.Enumerate(overlayHandle);
-            RefreshFromSnapshots(windows, windowEnumerator.LastEnumerationSucceeded, true);
+            IList<DesktopWindowSnapshot> windows = environment.Enumerate(overlayHandle);
+            RefreshFromSnapshots(windows, environment.LastEnumerationSucceeded, true);
         }
 
         // EnumWindows, DWM queries and monitor topology reads can occasionally
@@ -167,9 +167,9 @@ namespace RainWorldDesktopPet.Physics
                     PendingRefresh result = new PendingRefresh();
                     try
                     {
-                        result.Windows = windowEnumerator.Enumerate(overlayHandle);
-                        result.EnumerationSucceeded = windowEnumerator.LastEnumerationSucceeded;
-                        result.Monitors = MonitorManager.GetMonitors();
+                        result.Windows = environment.Enumerate(overlayHandle);
+                        result.EnumerationSucceeded = environment.LastEnumerationSucceeded;
+                        result.Monitors = environment.GetMonitors();
                     }
                     catch
                     {
@@ -237,10 +237,10 @@ namespace RainWorldDesktopPet.Physics
             latestLeftWallDeltas.Clear();
             latestRightWallDeltas.Clear();
             monitors = monitorTopology == null
-                ? MonitorManager.GetMonitors()
+                ? environment.GetMonitors()
                 : new List<MonitorInfo>(monitorTopology);
             virtualBounds = monitorTopology == null
-                ? MonitorManager.GetVirtualBounds()
+                ? environment.GetVirtualBounds()
                 : UnionMonitorBounds(monitors);
             AddMonitorTerrain();
 
@@ -279,7 +279,7 @@ namespace RainWorldDesktopPet.Physics
                 {
                     CachedWindow cached = pair.Value;
                     if (cached.ObservedThisRefresh) continue;
-                    bool alive = !validateRealHandles || windowEnumerator.IsWindowAlive(cached.Handle);
+                    bool alive = !validateRealHandles || environment.IsWindowAlive(cached.Handle);
                     cached.MissingRefreshes++;
                     if (!alive || cached.MissingRefreshes > SimulationConstants.MissingWindowRefreshGrace)
                         expired.Add(pair.Key);
@@ -903,7 +903,7 @@ namespace RainWorldDesktopPet.Physics
         {
             Vec2 desktop = DesktopWorldTransform.ToDesktop(simulationPoint);
             Point point = new Point((int)Math.Round(desktop.X), (int)Math.Round(desktop.Y));
-            return MonitorManager.FindNearest(currentSnapshot.Monitors, point);
+            return MonitorInfo.FindNearest(currentSnapshot.Monitors, point) ?? environment.FindNearestMonitor(point);
         }
 
         public double DistanceToEdge(Vec2 position, int direction, long preferredSurfaceId)

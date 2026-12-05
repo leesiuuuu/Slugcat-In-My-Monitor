@@ -2,6 +2,11 @@ using RainWorldDesktopPet.Core;
 
 namespace RainWorldDesktopPet.Desktop
 {
+    /// <summary>
+    /// Smoothed pointer position/velocity plus click detection, in simulation
+    /// units. The host feeds it raw samples: the Windows app reads the cursor
+    /// with Win32 (Win32MouseInput.Sample), a browser feeds pointer events.
+    /// </summary>
     public sealed class MouseTracker
     {
         private Vec2 lastPosition;
@@ -22,28 +27,20 @@ namespace RainWorldDesktopPet.Desktop
             return result;
         }
 
-        public void Sample(double elapsedSeconds)
+        /// <param name="simulationPosition">Pointer position in simulation units.</param>
+        /// <param name="leftButton">Current button states.</param>
+        /// <param name="pressedSinceLastSample">True if any button was pressed and
+        /// released again between samples, which the current state would miss.</param>
+        public void ApplySample(Vec2 simulationPosition, bool leftButton, bool rightButton,
+            bool middleButton, bool pressedSinceLastSample, double elapsedSeconds)
         {
-            NativeMethods.Point point;
-            if (!NativeMethods.GetCursorPos(out point))
-            {
-                return;
-            }
-
-            Position = DesktopWorldTransform.ToSimulation(new Vec2(point.X, point.Y));
-            short leftState = NativeMethods.GetAsyncKeyState(NativeMethods.VK_LBUTTON);
-            short rightState = NativeMethods.GetAsyncKeyState(NativeMethods.VK_RBUTTON);
-            short middleState = NativeMethods.GetAsyncKeyState(NativeMethods.VK_MBUTTON);
-            bool currentLeft = (leftState & 0x8000) != 0;
-            bool currentRight = (rightState & 0x8000) != 0;
-            bool currentMiddle = (middleState & 0x8000) != 0;
-            if ((leftState & 1) != 0 || (rightState & 1) != 0 ||
-                (middleState & 1) != 0 || (currentLeft && !leftDown) ||
-                (currentRight && !rightDown) || (currentMiddle && !middleDown))
+            Position = simulationPosition;
+            if (pressedSinceLastSample || (leftButton && !leftDown) ||
+                (rightButton && !rightDown) || (middleButton && !middleDown))
                 clickPending = true;
-            leftDown = currentLeft;
-            rightDown = currentRight;
-            middleDown = currentMiddle;
+            leftDown = leftButton;
+            rightDown = rightButton;
+            middleDown = middleButton;
             if (!initialized)
             {
                 initialized = true;
@@ -59,6 +56,5 @@ namespace RainWorldDesktopPet.Desktop
 
             lastPosition = Position;
         }
-
     }
 }

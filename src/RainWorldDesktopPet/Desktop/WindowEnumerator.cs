@@ -68,20 +68,17 @@ namespace RainWorldDesktopPet.Desktop
         }
     }
 
-    public sealed class DesktopWindowSnapshot
-    {
-        public IntPtr Handle;
-        public Rectangle Bounds;
-        public string Title;
-        public string ClassName;
-    }
-
-    public sealed class WindowEnumerator
+    // The Win32 implementation of IDesktopEnvironment (SlugcatCore).
+    public sealed class WindowEnumerator : IDesktopEnvironment
     {
         private const uint WindowTextTimeoutMilliseconds = 50;
         private readonly uint currentProcessId = (uint)Process.GetCurrentProcess().Id;
 
         public bool LastEnumerationSucceeded { get; private set; }
+
+        public IList<MonitorInfo> GetMonitors() { return MonitorManager.GetMonitors(); }
+        public Rectangle GetVirtualBounds() { return MonitorManager.GetVirtualBounds(); }
+        public MonitorInfo FindNearestMonitor(Point point) { return MonitorManager.FindNearest(point); }
 
         public IList<DesktopWindowSnapshot> Enumerate(IntPtr overlayHandle)
         {
@@ -112,7 +109,7 @@ namespace RainWorldDesktopPet.Desktop
         // Location-change events use this path. It intentionally avoids class
         // names, titles, EnumWindows, and SendMessageTimeout; only one already
         // known top-level HWND is validated and measured.
-        internal bool TryGetWindowBounds(IntPtr handle, out Rectangle bounds)
+        public bool TryGetWindowBounds(IntPtr handle, out Rectangle bounds)
         {
             bounds = Rectangle.Empty;
             if (handle == IntPtr.Zero || !NativeMethods.IsWindow(handle) ||

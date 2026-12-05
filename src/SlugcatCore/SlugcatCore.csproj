@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Platform-neutral Slugcat simulation: AI, movement, physics, pose/animation.
+  Rules for this project (checked by building it for the browser as well):
+    - no WinForms, Win32 / P/Invoke, or GDI+ (Bitmap, Graphics, Pen, ...);
+      System.Drawing value types (Point, Rectangle, Size, Color) are fine;
+    - C# 5 syntax, because the desktop build uses the .NET Framework compiler.
+  Host-specific pieces come in through IDesktopEnvironment, ISpriteCatalog,
+  MouseTracker.ApplySample and ISoundEventSink.
+-->
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{843E1192-445E-4E37-A080-04574C90A317}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>RainWorldDesktopPet</RootNamespace>
+    <AssemblyName>SlugcatCore</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <TargetFrameworkProfile></TargetFrameworkProfile>
+    <FileAlignment>512</FileAlignment>
+    <IgnoreDefaultInstalledAssemblyTables>true</IgnoreDefaultInstalledAssemblyTables>
+    <NoStdLib>true</NoStdLib>
+    <TargetFrameworkRootPath>$(MSBuildProjectDirectory)\..\..\.tools\net48-reference\build\</TargetFrameworkRootPath>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>..\..\artifacts\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>..\..\artifacts\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="mscorlib">
+      <HintPath>..\..\.tools\net48-reference\build\.NETFramework\v4.8\mscorlib.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <!-- Only for Point/Rectangle/Size/Color; GDI+ types are off limits here. -->
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="**\*.cs" Exclude="obj\**;bin\**" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

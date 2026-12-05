@@ -173,6 +173,7 @@ namespace RainWorldDesktopPet.UI
             SlugcatId startSlugcat, string startDmsSkinId, bool overrideSavedCharacter,
             SlugcatSessionStore sessionStore)
         {
+            TrayMenuLocalization.Install();
             this.sessionStore = sessionStore;
             this.overrideSavedCharacter = overrideSavedCharacter;
             this.installation = installation;

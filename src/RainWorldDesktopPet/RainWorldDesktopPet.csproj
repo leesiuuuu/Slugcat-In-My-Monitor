@@ -81,68 +81,27 @@
     <Compile Include="Audio\PushToMeowLibrary.cs" />
     <Compile Include="Audio\RainWorldSoundBank.cs" />
     <Compile Include="Audio\RainWorldSoundCatalog.cs" />
-    <Compile Include="Audio\SoundEvent.cs" />
     <Compile Include="Audio\WaveOutVoice.cs" />
     <Compile Include="Audio\WavPcmReader.cs" />
-    <Compile Include="AI\AttentionSystem.cs" />
-    <Compile Include="AI\DesktopPetAI.cs" />
-    <Compile Include="AI\UtilityEvaluator.cs" />
-    <Compile Include="Core\FixedTimeStep.cs" />
     <Compile Include="Core\AudioMuteSettings.cs" />
     <Compile Include="Core\AudioVolumeSettings.cs" />
     <Compile Include="Core\DesktopFoodManager.cs" />
     <Compile Include="Core\GameLoop.cs" />
     <Compile Include="Core\InvUnlockSettings.cs" />
-    <Compile Include="Core\DesktopWorldTransform.cs" />
-    <Compile Include="Core\DesktopRecovery.cs" />
-    <Compile Include="Core\MathUtil.cs" />
-    <Compile Include="Core\SimulationConstants.cs" />
-    <Compile Include="Core\SlugcatSize.cs" />
     <Compile Include="Core\SlugcatSessionStore.cs" />
-    <Compile Include="Core\UiLocalization.cs" />
-    <Compile Include="Core\Vec2.cs" />
-    <Compile Include="Creature\Slugcat.cs" />
-    <Compile Include="Creature\SlugcatAbilities.cs" />
-    <Compile Include="Creature\SlugcatMovement.cs" />
-    <Compile Include="Creature\OriginalSlugcatMovement.cs" />
-    <Compile Include="Creature\SlugcatState.cs" />
-    <Compile Include="Creature\SlugcatVariant.cs" />
-    <Compile Include="Creature\VirtualInput.cs" />
-    <Compile Include="Desktop\DesktopSurface.cs" />
+    <Compile Include="Core\TrayMenuLocalization.cs" />
     <Compile Include="Desktop\MonitorManager.cs" />
-    <Compile Include="Desktop\MouseTracker.cs" />
-    <Compile Include="Desktop\MouseAttentionState.cs" />
     <Compile Include="Desktop\LowLevelMouseInputHook.cs" />
     <Compile Include="Desktop\SecretWordInputHook.cs" />
     <Compile Include="Desktop\MouseHookHitSnapshot.cs" />
     <Compile Include="Desktop\NativeMethods.cs" />
     <Compile Include="Desktop\WindowEnumerator.cs" />
-    <Compile Include="Graphics\BodyPart.cs" />
-    <Compile Include="Graphics\CompositionBatchPlanner.cs" />
+    <Compile Include="Desktop\Win32MouseInput.cs" />
     <Compile Include="Graphics\DirectCompositionHost.cs" />
-    <Compile Include="Graphics\FoodRenderPalette.cs" />
-    <Compile Include="Graphics\Limb.cs" />
-    <Compile Include="Graphics\ProceduralTail.cs" />
-    <Compile Include="Graphics\ParityDiagnostics.cs" />
-    <Compile Include="Graphics\RenderSpace.cs" />
-    <Compile Include="Graphics\SlugcatGraphics.cs" />
-    <Compile Include="Graphics\SlugcatGraphicsExtension.cs" />
-    <Compile Include="Graphics\SlugcatPose.cs" />
-    <Compile Include="Graphics\SlugcatVisualProfile.cs" />
     <Compile Include="Graphics\SpriteCanvas.cs" />
     <Compile Include="Graphics\SpriteRenderer.cs" />
-    <Compile Include="Physics\BodyChunk.cs" />
-    <Compile Include="Physics\BodyChunkConnection.cs" />
-    <Compile Include="Physics\DesktopCollisionSnapshot.cs" />
-    <Compile Include="Physics\DesktopCollisionWorld.cs" />
-    <Compile Include="Physics\DesktopFood.cs" />
-    <Compile Include="Physics\DesktopSpear.cs" />
-    <Compile Include="Physics\DesktopRope.cs" />
-    <Compile Include="Physics\TerrainImpactData.cs" />
-    <Compile Include="Physics\TailSegment.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="RainWorld\AtlasElement.cs" />
     <Compile Include="RainWorld\IngestedAtlasStore.cs" />
     <Compile Include="RainWorld\DxtDecoder.cs" />
     <Compile Include="RainWorld\DmsSpriteCatalog.cs" />
@@ -210,6 +169,12 @@
       <Link>System.ValueTuple.dll</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SlugcatCore\SlugcatCore.csproj">
+      <Project>{843E1192-445E-4E37-A080-04574C90A317}</Project>
+      <Name>SlugcatCore</Name>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

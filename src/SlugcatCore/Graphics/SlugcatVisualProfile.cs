@@ -98,7 +98,7 @@ namespace RainWorldDesktopPet.Graphics
             return "FaceA";
         }
 
-        public bool IsAvailable(RainWorldAtlasSet atlas, out string missingElement)
+        public bool IsAvailable(ISpriteCatalog atlas, out string missingElement)
         {
             missingElement = null;
             if (Id == SlugcatId.White || Id == SlugcatId.Yellow ||
@@ -110,12 +110,12 @@ namespace RainWorldDesktopPet.Graphics
                 return false;
             }
 
-            AtlasSprite ignored;
+            AtlasElement ignored;
             string[] common = { BodyElement, HipsElement, "FaceStunned", "FaceDead",
                 "LegsAAir0", "LegsAWall" };
             for (int i = 0; i < common.Length; i++)
             {
-                if (!atlas.TryGet(common[i], out ignored))
+                if (!atlas.TryGetElement(common[i], out ignored))
                 {
                     missingElement = common[i];
                     return false;
@@ -123,7 +123,7 @@ namespace RainWorldDesktopPet.Graphics
             }
             for (int i = 0; i < 18; i++)
             {
-                if (!atlas.TryGet(HeadFamily + i, out ignored))
+                if (!atlas.TryGetElement(HeadFamily + i, out ignored))
                 {
                     missingElement = HeadFamily + i;
                     return false;
@@ -131,7 +131,7 @@ namespace RainWorldDesktopPet.Graphics
             }
             for (int i = 0; i < 13; i++)
             {
-                if (!atlas.TryGet("PlayerArm" + i, out ignored))
+                if (!atlas.TryGetElement("PlayerArm" + i, out ignored))
                 {
                     missingElement = "PlayerArm" + i;
                     return false;
@@ -139,7 +139,7 @@ namespace RainWorldDesktopPet.Graphics
             }
             for (int i = 0; i < 7; i++)
             {
-                if (!atlas.TryGet("LegsA" + i, out ignored))
+                if (!atlas.TryGetElement("LegsA" + i, out ignored))
                 {
                     missingElement = "LegsA" + i;
                     return false;
@@ -147,7 +147,7 @@ namespace RainWorldDesktopPet.Graphics
             }
             for (int i = 0; i < 6; i++)
             {
-                if (!atlas.TryGet("LegsACrawling" + i, out ignored))
+                if (!atlas.TryGetElement("LegsACrawling" + i, out ignored))
                 {
                     missingElement = "LegsACrawling" + i;
                     return false;
@@ -161,7 +161,7 @@ namespace RainWorldDesktopPet.Graphics
                 for (int frame = 0; frame < 9; frame++)
                 {
                     string name = faceFamilies[family] + frame;
-                    if (!atlas.TryGet(name, out ignored))
+                    if (!atlas.TryGetElement(name, out ignored))
                     {
                         missingElement = name;
                         return false;
@@ -170,7 +170,7 @@ namespace RainWorldDesktopPet.Graphics
             }
             for (int i = 0; i < RequiredElements.Length; i++)
             {
-                if (!atlas.TryGet(RequiredElements[i], out ignored))
+                if (!atlas.TryGetElement(RequiredElements[i], out ignored))
                 {
                     missingElement = RequiredElements[i];
                     return false;

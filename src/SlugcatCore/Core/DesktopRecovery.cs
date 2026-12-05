@@ -57,7 +57,7 @@ namespace RainWorldDesktopPet.Core
             if (monitors == null || monitors.Count == 0) return preferredSimulationPosition;
             Vec2 desktop = DesktopWorldTransform.ToDesktop(preferredSimulationPosition);
             Point point = new Point((int)Math.Round(desktop.X), (int)Math.Round(desktop.Y));
-            MonitorInfo monitor = MonitorManager.FindNearest(monitors, point);
+            MonitorInfo monitor = MonitorInfo.FindNearest(monitors, point);
             int left = monitor.WorkArea.Left + HorizontalFloorMarginPixels;
             int right = monitor.WorkArea.Right - HorizontalFloorMarginPixels;
             double x = right > left
