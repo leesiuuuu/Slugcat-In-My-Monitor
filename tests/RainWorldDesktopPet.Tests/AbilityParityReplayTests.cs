@@ -68,6 +68,8 @@ namespace RainWorldDesktopPet.Tests
                 ArtificerExplosiveJumpReplay);
             run("Artificer down input follows the original parry counter branch",
                 ArtificerParryReplay);
+            run("Artificer can spam explosions without overheating unless enabled",
+                ArtificerOverheatIsOptional);
             run("Gourmand AI does not fabricate a fall-roll diagonal",
                 GourmandAiDoesNotForceFallRoll);
             run("SlugNPC-inspired AI keeps per-slugcat personalities",
@@ -251,6 +253,57 @@ namespace RainWorldDesktopPet.Tests
             Equal(40, ability.ParryCooldown, "parry cooldown");
             True(HasEffect(slugcat, AbilityEffectKind.ShockWave),
                 "parry shockwave exists");
+        }
+
+        private static void ArtificerOverheatIsOptional()
+        {
+            bool previous = ArtificerAbilityController.OverheatConsequences;
+            try
+            {
+                ArtificerAbilityController.OverheatConsequences = false;
+                int maxHeat;
+                bool harmed = SpamGroundedParries(out maxHeat);
+                True(!harmed, "no overheat stun or pyro death by default");
+                True(maxHeat >= 7, "heat still builds into the smoking range (max " + maxHeat + ")");
+                True(maxHeat <= 9, "heat stays below the lethal level");
+
+                ArtificerAbilityController.OverheatConsequences = true;
+                True(SpamGroundedParries(out maxHeat),
+                    "original overheating still stuns/kills when enabled");
+            }
+            finally
+            {
+                ArtificerAbilityController.OverheatConsequences = previous;
+            }
+        }
+
+        // Grounded up+jump+pickup parries every 45 ticks (parry cooldown is 40),
+        // far beyond the original lethal heat. Returns whether the Artificer
+        // was ever stunned or killed.
+        private static bool SpamGroundedParries(out int maxHeat)
+        {
+            DesktopCollisionWorld world;
+            Slugcat slugcat = CreateFloorSlugcat(SlugcatId.Artificer, out world);
+            ArtificerAbilityController ability =
+                (ArtificerAbilityController)slugcat.AbilityController;
+            List<VirtualInput> settle = new List<VirtualInput>();
+            for (int i = 0; i < 30; i++) settle.Add(VirtualInput.Neutral);
+            AbilityInputReplay.Run(slugcat, world, settle);
+
+            // Hold for a few ticks: on the ground the press first launches a
+            // normal jump, and the parry fires on a following tick.
+            List<VirtualInput> press = new List<VirtualInput>();
+            for (int i = 0; i < 4; i++) press.Add(new VirtualInput(0, 1, true, true));
+            for (int i = 0; i < 41; i++) press.Add(VirtualInput.Neutral);
+            bool harmed = false;
+            maxHeat = 0;
+            for (int i = 0; i < 20; i++)
+            {
+                AbilityInputReplay.Run(slugcat, world, press);
+                maxHeat = Math.Max(maxHeat, ability.ExplosiveJumpCounter);
+                if (slugcat.State.Dead || slugcat.State.StunCounter > 0) harmed = true;
+            }
+            return harmed;
         }
 
         private static void GourmandAiDoesNotForceFallRoll()

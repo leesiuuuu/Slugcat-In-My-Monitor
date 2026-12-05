@@ -22,7 +22,14 @@ namespace SlugcatWasm
     public static partial class SlugcatWeb
     {
         private static readonly WebSpriteCatalog catalog = new WebSpriteCatalog();
+        /// <summary>Same limit as the desktop app.</summary>
+        public const int MaximumPets = 8;
+
+        // Draw/update order (oldest first) plus stable ids for the page.
         private static readonly List<PetSimulation> pets = new List<PetSimulation>();
+        private static readonly Dictionary<int, PetSimulation> petsById = new Dictionary<int, PetSimulation>();
+        private static int nextPetId = 1;
+        private static int spawnCount;
         private static readonly Dictionary<SlugcatId, bool> profileAvailable = new Dictionary<SlugcatId, bool>();
         private static readonly List<long> movedIds = new List<long>();
         private static WebEnvironment environment;
@@ -56,6 +63,8 @@ namespace SlugcatWasm
             world.RefreshFromSnapshots(environment.Snapshot(), environment.GetMonitors());
             draw = new DrawCommandBuffer(catalog);
             pets.Clear();
+            petsById.Clear();
+            spawnCount = 0;
             grabbed = null;
         }
 
@@ -65,31 +74,51 @@ namespace SlugcatWasm
             if (environment.SetViewport(width, height)) needsFullRefresh = true;
         }
 
-        /// <summary>Spawns a Slugcat with its hips at (x, y); returns its index.</summary>
+        /// <summary>
+        /// Spawns a Slugcat with its hips at (x, y). Returns its id (stable until
+        /// RemovePet), or 0 when MaximumPets are already active.
+        /// </summary>
         /// <param name="slugcat">white, yellow, red, gourmand, artificer, spearmaster, rivulet, saint</param>
+        /// <param name="seed">Personality/decision seed; vary it so pets act independently.</param>
         [JSExport]
         public static int AddPet(string slugcat, double x, double y, int seed)
         {
+            if (pets.Count >= MaximumPets) return 0;
             PetSimulation pet = new PetSimulation(world,
                 DesktopWorldTransform.ToSimulation(new Vec2(x, y)),
-                ParseSlugcat(slugcat), seed, pets.Count, catalog.IsEmpty ? null : catalog);
+                ParseSlugcat(slugcat), seed, spawnCount++, catalog.IsEmpty ? null : catalog);
             pet.Mouse.ApplySample(pointer, false, false, false, false, SimulationConstants.LogicStepSeconds);
+            int id = nextPetId++;
             pets.Add(pet);
-            return pets.Count - 1;
+            petsById.Add(id, pet);
+            return id;
         }
 
         [JSExport]
-        public static void SetSlugcat(int pet, string slugcat)
+        public static void RemovePet(int id)
         {
-            pets[pet].SetSelectedSlugcat(ParseSlugcat(slugcat));
+            PetSimulation pet;
+            if (!petsById.TryGetValue(id, out pet)) return;
+            if (grabbed == pet) grabbed = null;
+            pets.Remove(pet);
+            petsById.Remove(id);
+        }
+
+        [JSExport]
+        public static void SetSlugcat(int id, string slugcat)
+        {
+            PetSimulation pet;
+            if (petsById.TryGetValue(id, out pet)) pet.SetSelectedSlugcat(ParseSlugcat(slugcat));
         }
 
         /// <param name="size">Small, Normal or Large</param>
         [JSExport]
-        public static void SetSize(int pet, string size)
+        public static void SetSize(int id, string size)
         {
+            PetSimulation pet;
             SlugcatSize value;
-            if (Enum.TryParse(size, true, out value)) pets[pet].SetSize(value);
+            if (petsById.TryGetValue(id, out pet) && Enum.TryParse(size, true, out value))
+                pet.SetSize(value);
         }
 
         /// <summary>
@@ -192,9 +221,11 @@ namespace SlugcatWasm
         /// </summary>
         [JSExport]
         [return: JSMarshalAs<JSType.Array<JSType.Number>>]
-        public static double[] GetPetState(int pet)
+        public static double[] GetPetState(int id)
         {
-            Slugcat slugcat = pets[pet].Slugcat;
+            PetSimulation pet;
+            if (!petsById.TryGetValue(id, out pet)) return new double[0];
+            Slugcat slugcat = pet.Slugcat;
             Vec2 center = DesktopWorldTransform.ToDesktop(slugcat.Center);
             long surface = slugcat.BodyChunks[1].SupportingSurfaceId != 0
                 ? slugcat.BodyChunks[1].SupportingSurfaceId

@@ -7,11 +7,12 @@ export interface SlugcatApi {
   RegisterAtlas(file: Uint8Array, name: string): ArrayLike<number>;
   Initialize(width: number, height: number): void;
   SetViewport(width: number, height: number): void;
-  /** Spawns a Slugcat with its hips at (x, y); returns its index. */
+  /** Spawns a Slugcat with its hips at (x, y); returns its id, or 0 if MAX_PETS are active. */
   AddPet(slugcat: string, x: number, y: number, seed: number): number;
-  SetSlugcat(pet: number, slugcat: string): void;
+  RemovePet(id: number): void;
+  SetSlugcat(id: number, slugcat: string): void;
   /** "Small" | "Normal" | "Large" */
-  SetSize(pet: number, size: string): void;
+  SetSize(id: number, size: string): void;
   /** Flat [id, x, y, width, height, ...], front to back. */
   SetElements(data: number[]): void;
   SetPointer(x: number, y: number, left: boolean, right: boolean, pressedSinceLastFrame: boolean): void;
@@ -19,9 +20,12 @@ export interface SlugcatApi {
   PointerUp(): void;
   /** Advances the simulation; returns draw commands (see renderer.ts). */
   Frame(elapsedSeconds: number, nowSeconds: number): ArrayLike<number>;
-  /** [centerX, centerY, standingOnElementId, isGrabbed] */
-  GetPetState(pet: number): ArrayLike<number>;
+  /** [centerX, centerY, standingOnElementId, isGrabbed]; empty for an unknown id. */
+  GetPetState(id: number): ArrayLike<number>;
 }
+
+/** SlugcatWeb.MaximumPets: same limit as the desktop app. */
+export const MAX_PETS = 8;
 
 const FRAMEWORK_URL = "/slugcat/_framework/dotnet.js";
 

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import SlugcatLayer, { type SlugcatId, type SlugcatSize } from "@/slugcat/SlugcatLayer";
+import SlugcatLayer, { type PetConfig, type SlugcatId, type SlugcatSize } from "@/slugcat/SlugcatLayer";
+import { MAX_PETS } from "@/slugcat/runtime";
 import styles from "./page.module.css";
 
 const CHARACTERS: Array<[SlugcatId, string]> = [
@@ -17,30 +18,42 @@ const CHARACTERS: Array<[SlugcatId, string]> = [
 
 const SIZES: SlugcatSize[] = ["Small", "Normal", "Large"];
 
-/** Controls plus the Slugcat overlay; the terrain cards are in page.tsx. */
+let nextKey = 1;
+const newPet = (slugcat: SlugcatId = "white", size: SlugcatSize = "Large"): PetConfig =>
+  ({ key: `pet-${nextKey++}`, slugcat, size });
+
+/** The pet list (one row per Slugcat) plus the overlay; terrain cards are in page.tsx. */
 export default function Playground() {
-  const [slugcat, setSlugcat] = useState<SlugcatId>("white");
-  const [size, setSize] = useState<SlugcatSize>("Large");
+  const [pets, setPets] = useState<PetConfig[]>(() => [newPet()]);
+
+  const update = (key: string, change: Partial<PetConfig>) =>
+    setPets((list) => list.map((pet) => (pet.key === key ? { ...pet, ...change } : pet)));
+  const remove = (key: string) => setPets((list) => list.filter((pet) => pet.key !== key));
+  // A new Slugcat copies the last one's character, so "same kind" is one click.
+  const add = () => setPets((list) => [...list, newPet(list.at(-1)?.slugcat, list.at(-1)?.size)]);
 
   return (
     <div className={styles.controls} data-slugcat-terrain>
-      <label>
-        Character{" "}
-        <select value={slugcat} onChange={(e) => setSlugcat(e.target.value as SlugcatId)}>
-          {CHARACTERS.map(([id, name]) => (
-            <option key={id} value={id}>{name}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Size{" "}
-        <select value={size} onChange={(e) => setSize(e.target.value as SlugcatSize)}>
-          {SIZES.map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </select>
-      </label>
-      <SlugcatLayer slugcat={slugcat} size={size} />
+      {pets.map((pet, index) => (
+        <div key={pet.key} className={styles.petRow}>
+          <span className={styles.petNumber}>{index + 1}</span>
+          <select aria-label="Character" value={pet.slugcat}
+            onChange={(e) => update(pet.key, { slugcat: e.target.value as SlugcatId })}>
+            {CHARACTERS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+          <select aria-label="Size" value={pet.size}
+            onChange={(e) => update(pet.key, { size: e.target.value as SlugcatSize })}>
+            {SIZES.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <button type="button" onClick={() => remove(pet.key)} aria-label={`Remove Slugcat ${index + 1}`}>
+            Remove
+          </button>
+        </div>
+      ))}
+      <button type="button" onClick={add} disabled={pets.length >= MAX_PETS}>
+        {pets.length >= MAX_PETS ? `Maximum ${MAX_PETS} Slugcats` : "Add Slugcat"}
+      </button>
+      <SlugcatLayer pets={pets} />
     </div>
   );
 }

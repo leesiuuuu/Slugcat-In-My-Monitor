@@ -13,9 +13,21 @@ export type SlugcatSize = "Small" | "Normal" | "Large";
 /** Elements with this attribute are terrain: their top is a ledge, their sides are walls. */
 export const TERRAIN_ATTRIBUTE = "data-slugcat-terrain";
 
+/** One Slugcat on the page. `key` identifies it across renders (like a React key). */
+export interface PetConfig {
+  key: string;
+  slugcat: SlugcatId;
+  size: SlugcatSize;
+}
+
 interface Props {
-  slugcat?: SlugcatId;
-  size?: SlugcatSize;
+  pets: PetConfig[];
+}
+
+interface LivePet {
+  id: number; // id in the C# simulation
+  slugcat: SlugcatId;
+  size: SlugcatSize;
 }
 
 // Atlases are registered with the (page-wide) runtime once, even if this
@@ -23,12 +35,16 @@ interface Props {
 let atlasesLoading: Promise<AtlasImages> | null = null;
 
 /**
- * A full-viewport canvas overlay with one Slugcat living on the page. Clicks
- * pass through the canvas; pressing on the Slugcat itself picks it up.
+ * A full-viewport canvas overlay with Slugcats living on the page, one per
+ * entry in `pets` (up to MAX_PETS). Adding, removing or editing entries
+ * spawns, removes or changes the matching Slugcat. Clicks pass through the
+ * canvas; pressing on a Slugcat picks it up.
  */
-export default function SlugcatLayer({ slugcat = "white", size = "Large" }: Props) {
+export default function SlugcatLayer({ pets }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const petRef = useRef<{ api: SlugcatApi; pet: number } | null>(null);
+  const apiRef = useRef<SlugcatApi | null>(null);
+  const liveRef = useRef(new Map<string, LivePet>());
+  const [ready, setReady] = useState(false);
   const [status, setStatus] = useState("Loading Slugcat…");
 
   useEffect(() => {
@@ -51,14 +67,15 @@ export default function SlugcatLayer({ slugcat = "white", size = "Large" }: Prop
       const ctx = canvas.getContext("2d")!;
 
       api.Initialize(window.innerWidth, window.innerHeight);
-      const pet = api.AddPet(slugcat, window.innerWidth / 2, 60, (Math.random() * 2 ** 31) | 0);
-      api.SetSize(pet, size);
-      petRef.current = { api, pet };
-      // Debug handle for the browser console, e.g. slugcatDebug.state()
-      // -> [centerX, centerY, standingOnElementId, isGrabbed]
+      liveRef.current.clear();
+      apiRef.current = api;
+      setReady(true); // the reconcile effect below spawns the pets
+      // Debug handle for the browser console, e.g. slugcatDebug.states()
+      // -> { key: [centerX, centerY, standingOnElementId, isGrabbed], ... }
       (window as unknown as { slugcatDebug: unknown }).slugcatDebug = {
         api,
-        state: () => Array.from(api.GetPetState(pet)),
+        states: () => Object.fromEntries(
+          [...liveRef.current].map(([key, pet]) => [key, Array.from(api.GetPetState(pet.id))])),
       };
       setStatus(atlases.count > 0 ? "" : "No atlases found: drawing the procedural Slugcat.");
 
@@ -138,19 +155,39 @@ export default function SlugcatLayer({ slugcat = "white", size = "Large" }: Prop
       cancelled = true;
       cancelAnimationFrame(frame);
       removers.forEach((remove) => remove());
-      petRef.current = null;
+      apiRef.current = null;
+      setReady(false);
     };
-    // The simulation is created once; prop changes are applied below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Make the simulation match `pets`: spawn new keys, remove missing ones,
+  // and apply character/size changes to the rest.
   useEffect(() => {
-    petRef.current?.api.SetSlugcat(petRef.current.pet, slugcat);
-  }, [slugcat]);
-
-  useEffect(() => {
-    petRef.current?.api.SetSize(petRef.current.pet, size);
-  }, [size]);
+    const api = apiRef.current;
+    if (!ready || !api) return;
+    const live = liveRef.current;
+    const wanted = new Set(pets.map((pet) => pet.key));
+    for (const [key, pet] of live) {
+      if (!wanted.has(key)) {
+        api.RemovePet(pet.id);
+        live.delete(key);
+      }
+    }
+    for (const config of pets) {
+      const pet = live.get(config.key);
+      if (!pet) {
+        // Drop in from the top, somewhere in the middle half of the page.
+        const x = window.innerWidth * (0.25 + Math.random() * 0.5);
+        const id = api.AddPet(config.slugcat, x, 60, (Math.random() * 2 ** 31) | 0);
+        if (id === 0) continue; // MAX_PETS reached
+        api.SetSize(id, config.size);
+        live.set(config.key, { id, slugcat: config.slugcat, size: config.size });
+        continue;
+      }
+      if (pet.slugcat !== config.slugcat) api.SetSlugcat(pet.id, (pet.slugcat = config.slugcat));
+      if (pet.size !== config.size) api.SetSize(pet.id, (pet.size = config.size));
+    }
+  }, [pets, ready]);
 
   return (
     <>

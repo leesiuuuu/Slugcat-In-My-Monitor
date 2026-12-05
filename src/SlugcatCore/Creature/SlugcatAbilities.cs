@@ -233,6 +233,16 @@ namespace RainWorldDesktopPet.Creature
 
     public sealed class ArtificerAbilityController : DefaultAbilityController
     {
+        /// <summary>
+        /// Rain World's overheating: from heat Capacity - 3 each explosion stuns
+        /// the Artificer, and at Capacity it blows itself up (PyroDeath). Off by
+        /// default because the desktop AI uses the ability freely and would keep
+        /// killing itself. Heat still builds and cools as in the game (smoke,
+        /// sparks, stronger lift when hot); only the stun and death are skipped.
+        /// Set to true to restore the original behavior.
+        /// </summary>
+        public static bool OverheatConsequences { get; set; }
+
         private const int Capacity = 10;
         private readonly Random random = new Random(0xA471F1C);
         private int explosiveJumpCounter;
@@ -408,6 +418,13 @@ namespace RainWorldDesktopPet.Creature
 
         private void ApplyOverheat(int dangerThreshold)
         {
+            if (!OverheatConsequences)
+            {
+                // Stay just below the lethal level so heat keeps cooling down
+                // on its normal schedule instead of piling up indefinitely.
+                if (explosiveJumpCounter > Capacity - 1) explosiveJumpCounter = Capacity - 1;
+                return;
+            }
             if (explosiveJumpCounter >= dangerThreshold)
                 Owner.Stun(60 * (explosiveJumpCounter - (dangerThreshold - 1)));
             if (explosiveJumpCounter >= Capacity) PyroDeath();
