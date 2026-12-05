@@ -30,6 +30,7 @@ namespace SlugcatWasm
         private static readonly Dictionary<int, PetSimulation> petsById = new Dictionary<int, PetSimulation>();
         private static int nextPetId = 1;
         private static int spawnCount;
+        private static readonly PetCollisionGroup petCollisions = new PetCollisionGroup();
         private static readonly Dictionary<SlugcatId, bool> profileAvailable = new Dictionary<SlugcatId, bool>();
         private static readonly List<long> movedIds = new List<long>();
         private static WebEnvironment environment;
@@ -64,6 +65,7 @@ namespace SlugcatWasm
             draw = new DrawCommandBuffer(catalog);
             pets.Clear();
             petsById.Clear();
+            petCollisions.Clear();
             spawnCount = 0;
             grabbed = null;
         }
@@ -91,7 +93,15 @@ namespace SlugcatWasm
             int id = nextPetId++;
             pets.Add(pet);
             petsById.Add(id, pet);
+            petCollisions.Add(pet);
             return id;
+        }
+
+        /// <summary>Whether Slugcats bump into each other (off by default).</summary>
+        [JSExport]
+        public static void SetPetCollision(bool enabled)
+        {
+            petCollisions.Enabled = enabled;
         }
 
         [JSExport]
@@ -102,6 +112,7 @@ namespace SlugcatWasm
             if (grabbed == pet) grabbed = null;
             pets.Remove(pet);
             petsById.Remove(id);
+            petCollisions.Remove(pet);
         }
 
         [JSExport]

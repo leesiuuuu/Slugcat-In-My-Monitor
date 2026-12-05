@@ -24,6 +24,8 @@ export interface PetConfig {
 
 interface Props {
   pets: PetConfig[];
+  /** Slugcats bump into each other instead of passing through (default false). */
+  collide?: boolean;
   /** Called once the simulation is running, with what the loaded atlases allow. */
   onReady?: (info: { pupAvailable: boolean }) => void;
 }
@@ -45,7 +47,7 @@ let atlasesLoading: Promise<AtlasImages> | null = null;
  * spawns, removes or changes the matching Slugcat. Clicks pass through the
  * canvas; pressing on a Slugcat picks it up.
  */
-export default function SlugcatLayer({ pets, onReady }: Props) {
+export default function SlugcatLayer({ pets, collide = false, onReady }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const onReadyRef = useRef(onReady);
   useEffect(() => {
@@ -169,6 +171,10 @@ export default function SlugcatLayer({ pets, onReady }: Props) {
       setReady(false);
     };
   }, []);
+
+  useEffect(() => {
+    if (ready) apiRef.current?.SetPetCollision(collide);
+  }, [collide, ready]);
 
   // Make the simulation match `pets`: spawn new keys, remove missing ones,
   // and apply character/size changes to the rest.

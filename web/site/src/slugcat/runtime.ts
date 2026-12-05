@@ -10,6 +10,8 @@ export interface SlugcatApi {
   /** Spawns a Slugcat with its hips at (x, y); returns its id, or 0 if MAX_PETS are active. */
   AddPet(slugcat: string, x: number, y: number, seed: number): number;
   RemovePet(id: number): void;
+  /** Whether Slugcats bump into each other (off by default). */
+  SetPetCollision(enabled: boolean): void;
   SetSlugcat(id: number, slugcat: string): void;
   /** "Small" | "Normal" | "Large" */
   SetSize(id: number, size: string): void;

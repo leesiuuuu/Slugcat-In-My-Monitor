@@ -76,6 +76,9 @@ namespace RainWorldDesktopPet.Core
         public readonly SlugcatGraphics Graphics;
         public IPetTickHooks Hooks { get; set; }
 
+        /// <summary>Set by PetCollisionGroup.Add; null means this pet touches no other pets.</summary>
+        public PetCollisionGroup CollisionGroup { get; internal set; }
+
         /// <summary>Feed pointer samples here (MouseTracker.ApplySample) before Advance.</summary>
         public MouseTracker Mouse { get { return mouse; } }
         public MouseAttentionState MouseAttention { get { return mouseAttention; } }
@@ -133,6 +136,8 @@ namespace RainWorldDesktopPet.Core
                     input = hooks.AdjustMoveInput(this, input);
                 input = ApplyCommandSelectionGate(input, CommandSelectionPending);
                 Slugcat.Step(input, World, visualPointer, visualPointerVelocity);
+                PetCollisionGroup collisions = CollisionGroup;
+                if (collisions != null) collisions.ResolveFor(this);
                 if (hooks != null) hooks.AfterSlugcatStep(this);
                 RecoverFromDesktopEscape();
                 if (!Slugcat.State.Conscious || Slugcat.State.Dead ||

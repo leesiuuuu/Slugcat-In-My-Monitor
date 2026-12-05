@@ -70,6 +70,8 @@ namespace RainWorldDesktopPet.Tests
                 ArtificerParryReplay);
             run("Artificer can spam explosions without overheating unless enabled",
                 ArtificerOverheatIsOptional);
+            run("Slugcats push each other apart only when pet collision is enabled",
+                PetCollisionIsOptional);
             run("Gourmand AI does not fabricate a fall-roll diagonal",
                 GourmandAiDoesNotForceFallRoll);
             run("SlugNPC-inspired AI keeps per-slugcat personalities",
@@ -304,6 +306,46 @@ namespace RainWorldDesktopPet.Tests
                 if (slugcat.State.Dead || slugcat.State.StunCounter > 0) harmed = true;
             }
             return harmed;
+        }
+
+        private static void PetCollisionIsOptional()
+        {
+            double minimum;
+            double apart = HipsDistanceAfterSettling(false, out minimum);
+            True(apart < minimum * 0.5,
+                "without collision, overlapping Slugcats stay overlapped (" + apart + ")");
+            apart = HipsDistanceAfterSettling(true, out minimum);
+            True(apart >= minimum * 0.9,
+                "with collision, Slugcats are pushed apart (" + apart + " of " + minimum + ")");
+        }
+
+        // Two stopped Slugcats spawned 2 units apart on a floor, run for 3 s.
+        private static double HipsDistanceAfterSettling(bool collide, out double minimum)
+        {
+            MonitorInfo monitor = new MonitorInfo("FLOOR",
+                new Rectangle(0, 0, 1200, 1000), new Rectangle(0, 0, 1200, 1000), true);
+            DesktopCollisionWorld world = CreateWorld(monitor, new DesktopWindowSnapshot[0]);
+            Vec2 spawn = new Vec2(250.0,
+                FindFloorY(world) - SimulationConstants.HipsChunkRadius - 0.5);
+            PetSimulation a = new PetSimulation(world, spawn, SlugcatId.White, 11, 0, null);
+            PetSimulation b = new PetSimulation(world, spawn + new Vec2(2.0, 0.0),
+                SlugcatId.White, 22, 1, null);
+            a.AI.SetCommand(DesktopPetCommand.Stop);
+            b.AI.SetCommand(DesktopPetCommand.Stop);
+            PetCollisionGroup group = new PetCollisionGroup { Enabled = collide };
+            group.Add(a);
+            group.Add(b);
+            double now = 0.0;
+            for (int i = 0; i < 120; i++)
+            {
+                now += SimulationConstants.LogicStepSeconds;
+                a.Advance(SimulationConstants.LogicStepSeconds, now);
+                b.Advance(SimulationConstants.LogicStepSeconds, now);
+            }
+            BodyChunk hipsA = a.Slugcat.BodyChunks[1];
+            BodyChunk hipsB = b.Slugcat.BodyChunks[1];
+            minimum = hipsA.Radius + hipsB.Radius;
+            return Vec2.Distance(hipsA.Position, hipsB.Position);
         }
 
         private static void GourmandAiDoesNotForceFallRoll()

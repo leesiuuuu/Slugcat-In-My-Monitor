@@ -30,6 +30,7 @@ const newPet = (copy?: PetConfig): PetConfig => ({
 export default function Playground() {
   const [pets, setPets] = useState<PetConfig[]>(() => [newPet()]);
   const [pupAvailable, setPupAvailable] = useState(false);
+  const [collide, setCollide] = useState(false);
 
   const update = (key: string, change: Partial<PetConfig>) =>
     setPets((list) => list.map((pet) => (pet.key === key ? { ...pet, ...change } : pet)));
@@ -60,10 +61,17 @@ export default function Playground() {
           </button>
         </div>
       ))}
-      <button type="button" onClick={add} disabled={pets.length >= MAX_PETS}>
-        {pets.length >= MAX_PETS ? `Maximum ${MAX_PETS} Slugcats` : "Add Slugcat"}
-      </button>
-      <SlugcatLayer pets={pets} onReady={({ pupAvailable }) => setPupAvailable(pupAvailable)} />
+      <div className={styles.petRow}>
+        <button type="button" onClick={add} disabled={pets.length >= MAX_PETS}>
+          {pets.length >= MAX_PETS ? `Maximum ${MAX_PETS} Slugcats` : "Add Slugcat"}
+        </button>
+        <label>
+          <input type="checkbox" checked={collide} onChange={(e) => setCollide(e.target.checked)} />{" "}
+          Slugcats collide
+        </label>
+      </div>
+      <SlugcatLayer pets={pets} collide={collide}
+        onReady={({ pupAvailable }) => setPupAvailable(pupAvailable)} />
     </div>
   );
 }

@@ -70,6 +70,9 @@ namespace RainWorldDesktopPet.UI
         private readonly ToolStripMenuItem fullnessStatusItem;
         private readonly ToolStripMenuItem clearFoodsItem;
         private readonly List<GameLoop> gameLoops = new List<GameLoop>();
+        // Every Slugcat joins this group; Enabled is the saved "Slugcats collide" setting.
+        private readonly PetCollisionGroup petCollisions =
+            new PetCollisionGroup { Enabled = PetCollisionSettings.Current };
         private readonly SlugcatPose[] poseBuffer = new SlugcatPose[MaximumSlugcats];
         private readonly long[] mouseHitSnapshotTicks = new long[MaximumSlugcats];
         private readonly DirectCompositionHost.GpuSmokeEffect[] smokeEffectBuffer =
@@ -450,6 +453,7 @@ namespace RainWorldDesktopPet.UI
             if (skinEditor != null && !skinEditor.IsDisposed) skinEditor.Close();
             CloseCommandSelection(true);
             for (int i = 0; i < gameLoops.Count; i++) gameLoops[i].Dispose();
+            petCollisions.Clear();
             gameLoops.Clear();
             gameLoop = null;
             commandMenu.Dispose();
@@ -1510,6 +1514,7 @@ namespace RainWorldDesktopPet.UI
                 gameLoops.Count, collisionWorld, audioEngine);
             added.DebugEnabled = debugItem.Checked;
             added.Paused = pauseItem.Checked;
+            petCollisions.Add(added.Simulation);
             gameLoops.Add(added);
             SelectSlugcat(added);
             PublishMouseHitSnapshot();
@@ -1632,6 +1637,7 @@ namespace RainWorldDesktopPet.UI
             if (ReferenceEquals(commandMenu.Target, removed))
                 CloseCommandSelection(true);
             gameLoops.RemoveAt(index);
+            petCollisions.Remove(removed.Simulation);
             removed.Dispose();
             PublishMouseHitSnapshot();
             if (compositionHost != null) compositionHost.ResetSurfaces();
@@ -1813,6 +1819,15 @@ namespace RainWorldDesktopPet.UI
         {
             get { return pauseItem.Checked; }
             set { pauseItem.Checked = value; }
+        }
+        internal bool SettingsPetCollision
+        {
+            get { return petCollisions.Enabled; }
+            set
+            {
+                petCollisions.Enabled = value;
+                PetCollisionSettings.Set(value);
+            }
         }
         internal bool SettingsAudioMuted
         {
