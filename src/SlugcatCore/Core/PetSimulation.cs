@@ -261,6 +261,36 @@ namespace RainWorldDesktopPet.Core
             Slugcat.SetSizeScale(VisualSizeMultiplier);
         }
 
+        /// <summary>
+        /// Slugpup look (More Slugcats head/face sprites, pup body and tail
+        /// proportions); behavior is unchanged. Hosts should only enable it
+        /// when the More Slugcats atlas is available.
+        /// </summary>
+        public void SetPupAppearance(bool enabled)
+        {
+            Slugcat.SetPupAppearance(enabled);
+            SynchronizePupGraphics();
+            // Re-apply the current size so collision radii match the new body.
+            SetSize(size);
+        }
+
+        /// <summary>Brings tail and arm geometry in line with Slugcat.PupAppearance.</summary>
+        public void SynchronizePupGraphics()
+        {
+            const double scale = 1.0;
+            if (Slugcat.Appearance != null &&
+                Math.Abs(Slugcat.Appearance.PupScale - scale) > 0.000001)
+                Slugcat.Appearance.SetPupScale(scale);
+
+            if (Graphics.Tail != null)
+                Graphics.Tail.SetPupGeometry(Slugcat.PupAppearance,
+                    Slugcat.BodyChunks[1].Position);
+
+            for (int i = 0; i < Graphics.Arms.Length; i++)
+                if (Math.Abs(Graphics.Arms[i].GeometryScale - scale) > 0.000001)
+                    Graphics.Arms[i].SetGeometryScale(scale);
+        }
+
         public void SetSelectedSlugcat(SlugcatId id)
         {
             SlugcatProfile next = SlugcatProfiles.Get(id);

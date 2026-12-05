@@ -18,16 +18,21 @@ export interface PetConfig {
   key: string;
   slugcat: SlugcatId;
   size: SlugcatSize;
+  /** Slugpup look (needs the More Slugcats atlas; see onReady). */
+  pup: boolean;
 }
 
 interface Props {
   pets: PetConfig[];
+  /** Called once the simulation is running, with what the loaded atlases allow. */
+  onReady?: (info: { pupAvailable: boolean }) => void;
 }
 
 interface LivePet {
   id: number; // id in the C# simulation
   slugcat: SlugcatId;
   size: SlugcatSize;
+  pup: boolean;
 }
 
 // Atlases are registered with the (page-wide) runtime once, even if this
@@ -40,8 +45,12 @@ let atlasesLoading: Promise<AtlasImages> | null = null;
  * spawns, removes or changes the matching Slugcat. Clicks pass through the
  * canvas; pressing on a Slugcat picks it up.
  */
-export default function SlugcatLayer({ pets }: Props) {
+export default function SlugcatLayer({ pets, onReady }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const onReadyRef = useRef(onReady);
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  }, [onReady]);
   const apiRef = useRef<SlugcatApi | null>(null);
   const liveRef = useRef(new Map<string, LivePet>());
   const [ready, setReady] = useState(false);
@@ -70,6 +79,7 @@ export default function SlugcatLayer({ pets }: Props) {
       liveRef.current.clear();
       apiRef.current = api;
       setReady(true); // the reconcile effect below spawns the pets
+      onReadyRef.current?.({ pupAvailable: api.CanUsePup() });
       // Debug handle for the browser console, e.g. slugcatDebug.states()
       // -> { key: [centerX, centerY, standingOnElementId, isGrabbed], ... }
       (window as unknown as { slugcatDebug: unknown }).slugcatDebug = {
@@ -181,11 +191,13 @@ export default function SlugcatLayer({ pets }: Props) {
         const id = api.AddPet(config.slugcat, x, 60, (Math.random() * 2 ** 31) | 0);
         if (id === 0) continue; // MAX_PETS reached
         api.SetSize(id, config.size);
-        live.set(config.key, { id, slugcat: config.slugcat, size: config.size });
+        if (config.pup) api.SetPup(id, true);
+        live.set(config.key, { id, slugcat: config.slugcat, size: config.size, pup: config.pup });
         continue;
       }
       if (pet.slugcat !== config.slugcat) api.SetSlugcat(pet.id, (pet.slugcat = config.slugcat));
       if (pet.size !== config.size) api.SetSize(pet.id, (pet.size = config.size));
+      if (pet.pup !== config.pup) api.SetPup(pet.id, (pet.pup = config.pup));
     }
   }, [pets, ready]);
 

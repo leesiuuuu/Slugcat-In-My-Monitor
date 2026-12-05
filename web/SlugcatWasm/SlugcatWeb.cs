@@ -111,6 +111,26 @@ namespace SlugcatWasm
             if (petsById.TryGetValue(id, out pet)) pet.SetSelectedSlugcat(ParseSlugcat(slugcat));
         }
 
+        /// <summary>
+        /// True when the Slugpup sprites (More Slugcats atlas) are registered,
+        /// which SetPup needs. Same rule as the desktop Slugpup checkbox.
+        /// </summary>
+        [JSExport]
+        public static bool CanUsePup()
+        {
+            AtlasElement ignored;
+            return catalog.TryGetElement("HeadC0", out ignored) &&
+                catalog.TryGetElement("PFaceA0", out ignored);
+        }
+
+        /// <summary>Slugpup look on or off (appearance only; behavior is unchanged).</summary>
+        [JSExport]
+        public static void SetPup(int id, bool pup)
+        {
+            PetSimulation pet;
+            if (petsById.TryGetValue(id, out pet)) pet.SetPupAppearance(pup && CanUsePup());
+        }
+
         /// <param name="size">Small, Normal or Large</param>
         [JSExport]
         public static void SetSize(int id, string size)

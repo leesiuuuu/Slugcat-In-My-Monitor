@@ -13,6 +13,10 @@ export interface SlugcatApi {
   SetSlugcat(id: number, slugcat: string): void;
   /** "Small" | "Normal" | "Large" */
   SetSize(id: number, size: string): void;
+  /** True when the Slugpup sprites (More Slugcats atlas) are loaded. */
+  CanUsePup(): boolean;
+  /** Slugpup look on/off; ignored when CanUsePup() is false. */
+  SetPup(id: number, pup: boolean): void;
   /** Flat [id, x, y, width, height, ...], front to back. */
   SetElements(data: number[]): void;
   SetPointer(x: number, y: number, left: boolean, right: boolean, pressedSinceLastFrame: boolean): void;

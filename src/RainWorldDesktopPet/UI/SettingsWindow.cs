@@ -549,18 +549,8 @@ namespace RainWorldDesktopPet.UI
         private static void SynchronizeGraphics(GameLoop loop)
         {
             if (loop == null) return;
-            const double scale = 1.0;
-            if (loop.Slugcat.Appearance != null &&
-                Math.Abs(loop.Slugcat.Appearance.PupScale - scale) > 0.000001)
-                loop.Slugcat.Appearance.SetPupScale(scale);
-
-            if (loop.Graphics.Tail != null)
-                loop.Graphics.Tail.SetPupGeometry(loop.Slugcat.PupAppearance,
-                    loop.Slugcat.BodyChunks[1].Position);
-
-            for (int i = 0; i < loop.Graphics.Arms.Length; i++)
-                if (Math.Abs(loop.Graphics.Arms[i].GeometryScale - scale) > 0.000001)
-                    loop.Graphics.Arms[i].SetGeometryScale(scale);
+            // Shared with the web host (SlugcatCore).
+            loop.Simulation.SynchronizePupGraphics();
         }
     }
 }
