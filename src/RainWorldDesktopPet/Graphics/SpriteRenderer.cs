@@ -19,11 +19,6 @@ namespace RainWorldDesktopPet.Graphics
     {
         private static readonly Color OutlineColor = Color.FromArgb(255, 28, 39, 51);
         private static readonly Color EyeColor = Color.FromArgb(255, 23, 32, 42);
-        // Desktop has no RoomPalette, so use its fixed equivalent of the
-        // black/fog palette already used by the original-effect renderer.
-        private static readonly Color OriginalUmbilicalFog = Color.FromArgb(255, 92, 98, 105);
-        private static readonly Color OriginalUmbilicalThread = LerpColor(
-            Color.FromArgb(255, 242, 204, 140), OriginalUmbilicalFog, 0.2);
         private readonly RainWorldAtlasSet atlas;
         private readonly Font debugFont = new Font("Consolas", 9.0f, FontStyle.Regular, GraphicsUnit.Point);
         private readonly Dictionary<int, ImageAttributes> tintAttributes = new Dictionary<int, ImageAttributes>();
@@ -42,8 +37,6 @@ namespace RainWorldDesktopPet.Graphics
         private readonly PointF[] tailTextureCoordinates = new PointF[15];
         private readonly PointF[] tailTextureSourceTriangle = new PointF[3];
         private readonly PointF[] tailTextureDestinationTriangle = new PointF[3];
-        private readonly PointF[] abilityQuad = new PointF[4];
-        private readonly PointF[] abilityTriangle = new PointF[3];
         private readonly Vec2[] eggTailCenters =
             new Vec2[DesktopFood.EggBugEggTailSegmentCount + 1];
         private readonly PointF[] eggTailOutline =
@@ -105,9 +98,15 @@ namespace RainWorldDesktopPet.Graphics
                 SpriteRenderer.FillCircle(Canvas, center, radius, color);
             }
 
-            private static PointF[] ToPoints(Vec2[] points)
+            // One reusable buffer per point count: the canvas consumes points
+            // immediately, and tongue/particle shapes are drawn every frame.
+            private readonly Dictionary<int, PointF[]> pointBuffers = new Dictionary<int, PointF[]>();
+
+            private PointF[] ToPoints(Vec2[] points)
             {
-                PointF[] result = new PointF[points.Length];
+                PointF[] result;
+                if (!pointBuffers.TryGetValue(points.Length, out result))
+                    pointBuffers[points.Length] = result = new PointF[points.Length];
                 for (int i = 0; i < points.Length; i++) result[i] = points[i].ToPointF();
                 return result;
             }
@@ -1266,123 +1265,15 @@ namespace RainWorldDesktopPet.Graphics
         private void DrawAbilityObjects(ISpriteCanvas graphics,
             Slugcat slugcat, SlugcatPose pose, double interpolation)
         {
-            SaintAbilityController saint = slugcat.AbilityController as SaintAbilityController;
-            bool drawsTongue = saint != null && saint.Mode != SaintTongueMode.Retracted;
-            if (!drawsTongue && slugcat.Spears.Count == 0 &&
-                slugcat.AbilityEffects.Count == 0)
+            characterSink.Canvas = graphics;
+            try
             {
-                return;
+                SlugcatSpriteComposer.ComposeAbilityObjects(slugcat, pose,
+                    interpolation, atlas, characterSink);
             }
-            if (drawsTongue)
+            finally
             {
-                Vec2[] currentRope = saint.RopeForRender;
-                Vec2[] previousRope = saint.LastRopeForRender;
-                Vec2 previousWorld = Vec2.Lerp(previousRope[0], currentRope[0],
-                    interpolation);
-                if (currentRope.Length > 1)
-                    previousWorld += (previousWorld - Vec2.Lerp(previousRope[1],
-                        currentRope[1], interpolation)).Normalized;
-                Vec2 previous = pose.ToCharacterRenderSpaceForWorld(previousWorld);
-                double stretch = saint.RopeStretchFactor;
-                for (int segment = 1; segment < currentRope.Length; segment++)
-                {
-                    double fraction = segment / (double)(currentRope.Length - 1);
-                    Vec2 next = segment < currentRope.Length - 2
-                        ? pose.ToCharacterRenderSpaceForWorld(Vec2.Lerp(
-                            previousRope[segment], currentRope[segment], interpolation))
-                        : pose.FacePosition;
-                    Vec2 perpendicular = (previous - next).Normalized.Perpendicular;
-                    double width = 0.2 + 1.6 * MathUtil.Lerp(1.0, stretch,
-                        Math.Pow(Math.Sin(fraction * Math.PI), 0.7));
-                    Vec2 a = previous - perpendicular * width;
-                    Vec2 b = previous + perpendicular * width;
-                    Vec2 c = next - perpendicular * width;
-                    Vec2 d = next + perpendicular * width;
-                    double paletteFraction = Math.Max(0.0,
-                        Math.Sin(fraction * Math.PI));
-                    Color originalTongue = HslToRgb(
-                        MathUtil.Lerp(0.95, 1.0, paletteFraction), 1.0,
-                        MathUtil.Lerp(0.75, 0.9, Math.Pow(paletteFraction, 0.15)));
-                    Color tongueColor = LerpColor(Color.FromArgb(45, 45, 50),
-                        originalTongue, 0.7);
-                    abilityQuad[0] = a.ToPointF();
-                    abilityQuad[1] = b.ToPointF();
-                    abilityQuad[2] = d.ToPointF();
-                    abilityQuad[3] = c.ToPointF();
-                    graphics.FillPolygon(tongueColor, abilityQuad);
-                    previous = next;
-                }
-            }
-
-            DrawSpears(graphics, slugcat, pose, interpolation, true);
-
-            for (int i = 0; i < slugcat.AbilityEffects.Count; i++)
-            {
-                AbilityEffect effect = slugcat.AbilityEffects[i];
-                Vec2 position = pose.ToCharacterRenderSpaceForWorld(Vec2.Lerp(
-                    effect.LastPosition, effect.Position, interpolation));
-                double life = MathUtil.Lerp(effect.LastLife, effect.Life, interpolation);
-                if (effect.Kind == AbilityEffectKind.ShockWave)
-                {
-                    continue;
-                }
-                else if (effect.Kind == AbilityEffectKind.ExplosionLight)
-                {
-                    // The 160-unit flash is wider than the character surface.
-                    // Submit it with smoke to the independently-sized GPU layer.
-                    continue;
-                }
-                else if (effect.Kind == AbilityEffectKind.ExplosionSpikes)
-                {
-                    continue;
-                }
-                else if (effect.Kind == AbilityEffectKind.SootMark)
-                {
-                    FillCircle(graphics, position, effect.Radius,
-                        Color.FromArgb(MathUtil.Clamp((int)(105 * life), 0, 105), 18, 18, 18));
-                }
-                else if (effect.Kind == AbilityEffectKind.Spark ||
-                    effect.Kind == AbilityEffectKind.WaterDrip)
-                {
-                    Color trailColor = effect.Kind == AbilityEffectKind.Spark
-                        // Spark.DrawSprites leaves the FSprite alpha at its
-                        // default one. Its tail shortens only in the final
-                        // tenth of life; it does not fade every frame.
-                        ? Color.White
-                        : Color.FromArgb(MathUtil.Clamp((int)(210 * life), 0, 255), 220, 225, 235);
-                    Vec2 trail = pose.ToCharacterRenderSpaceForWorld(Vec2.Lerp(
-                        effect.PreviousPreviousPosition,
-                        effect.PreviousPreviousPreviousPosition, interpolation));
-                    if (Vec2.Distance(position, trail) < 9.0)
-                        trail = position - effect.Velocity.Normalized * 9.0;
-                    trail = Vec2.Lerp(position, trail,
-                        MathUtil.InverseLerp(0.0, 0.1, life));
-                    Vec2 axis = position - trail;
-                    if (axis.LengthSquared < 0.000001) axis = Vec2.Down;
-                    Vec2 perpendicular = axis.Normalized.Perpendicular * effect.Radius;
-                    abilityTriangle[0] = (position + perpendicular).ToPointF();
-                    abilityTriangle[1] = (position - perpendicular).ToPointF();
-                    abilityTriangle[2] = trail.ToPointF();
-                    graphics.FillPolygon(trailColor, abilityTriangle);
-                }
-                else if (effect.Kind == AbilityEffectKind.Smoke ||
-                    effect.Kind == AbilityEffectKind.FlashingSmoke)
-                {
-                    // Submitted after the CPU sprite surface through the
-                    // Direct3D effect path. Do not draw a GDI fallback here;
-                    // that would restore the expensive GPU/CPU round trip.
-                    continue;
-                }
-                else if (effect.Kind == AbilityEffectKind.Explosion)
-                {
-                    continue;
-                }
-                else
-                {
-                    double progress = MathUtil.Clamp01(1.0 - life);
-                    FillCircle(graphics, position, Math.Max(0.5, effect.Radius * progress),
-                        Color.FromArgb(MathUtil.Clamp((int)(160 * life), 0, 255), 255, 255, 255));
-                }
+                characterSink.Canvas = null;
             }
         }
 
@@ -1573,73 +1464,20 @@ namespace RainWorldDesktopPet.Graphics
                 (float)right, (float)bottom) : RectangleF.Empty;
         }
 
+        // Spears, Saint's tongue and simple particles come from the shared
+        // composer (SlugcatCore); smoke/light/shockwaves use the GPU paths below.
         private void DrawSpears(ISpriteCanvas graphics, Slugcat slugcat,
             SlugcatPose pose, double interpolation, bool inFront)
         {
-            for (int i = 0; i < slugcat.Spears.Count; i++)
+            characterSink.Canvas = graphics;
+            try
             {
-                DesktopSpear spear = slugcat.Spears[i];
-                if (spear.InFrontOfPlayer != inFront) continue;
-                double spearOpacity = spear.Opacity;
-                if (spearOpacity <= 0.0) continue;
-                Vec2 center = spear.Chunk.RenderPosition(interpolation);
-                bool worldAnchored = spear.Mode != DesktopSpearMode.Held;
-                if (worldAnchored)
-                    center = pose.ToCharacterRenderSpaceForWorld(center);
-                Vec2 direction = MathUtil.SlerpDirection(
-                    spear.LastRotation, spear.Rotation, interpolation);
-                if (spear.HasUmbilical)
-                {
-                    Vec2[] current = spear.Umbilical;
-                    Vec2[] previousFrame = spear.LastUmbilical;
-                    double[] lives = spear.UmbilicalLife;
-                    for (int segment = 1; segment < current.Length; segment++)
-                    {
-                        // Spear.Umbilical fades one short mesh section at a
-                        // time after NeedleDisconnect; do not collapse the
-                        // entire tether on the impact frame.
-                        double life = Math.Min(lives[segment - 1], lives[segment]);
-                        double opacity = MathUtil.InverseLerp(0.0, 0.3, life) *
-                            spearOpacity;
-                        if (opacity <= 0.0) continue;
-                        Color color = ResolveOriginalUmbilicalColor(segment,
-                            current.Length, life, lives[segment - 1]);
-                        color = Color.FromArgb((int)Math.Round(255.0 * opacity), color);
-                        Vec2 previous = Vec2.Lerp(previousFrame[segment - 1],
-                            current[segment - 1], interpolation);
-                        Vec2 next = Vec2.Lerp(previousFrame[segment],
-                            current[segment], interpolation);
-                        if (worldAnchored)
-                        {
-                            ResolveUmbilicalRenderEndpoints(pose, center, direction,
-                                segment, current.Length, ref previous, ref next);
-                        }
-                        graphics.DrawLine(color, (float)(0.65 * opacity),
-                            previous.ToPointF(), next.ToPointF());
-                    }
-                }
-
-                Color needleColor = spear.NeedleHasConnection
-                    ? Color.White
-                    : LerpColor(OutlineColor, Color.White, spear.NeedleFadeFraction);
-                needleColor = Color.FromArgb((int)Math.Round(
-                    needleColor.A * spearOpacity), needleColor);
-                string element = "BioSpear" + (spear.NeedleType + 1);
-                AtlasSprite atlasSpear;
-                if (atlas != null && atlas.TryGet(element, out atlasSpear))
-                {
-                    double anchorY = spear.Mode == DesktopSpearMode.Thrown ||
-                        spear.Mode == DesktopSpearMode.StuckInCreature ? 0.85 : 0.5;
-                    DrawElement(graphics, element, center,
-                        AimScreen(Vec2.Zero, direction), 1.0, 1.0, 0.5,
-                        anchorY, needleColor);
-                }
-                else
-                {
-                    graphics.DrawLine(needleColor, 2.0f,
-                        (center - direction * 13.0).ToPointF(),
-                        (center + direction * 13.0).ToPointF());
-                }
+                SlugcatSpriteComposer.ComposeSpears(slugcat, pose, interpolation,
+                    inFront, atlas, characterSink);
+            }
+            finally
+            {
+                characterSink.Canvas = null;
             }
         }
 
@@ -1647,15 +1485,8 @@ namespace RainWorldDesktopPet.Graphics
             Vec2 spearCenter, Vec2 spearDirection, int segment, int pointCount,
             ref Vec2 previous, ref Vec2 next)
         {
-            if (pose == null) throw new ArgumentNullException("pose");
-            if (segment == 1 && pose.Tail != null && pose.Tail.Length > 2)
-                previous = pose.Tail[2];
-            else
-                previous = pose.ToCharacterRenderSpaceForWorld(previous);
-            if (segment == pointCount - 1)
-                next = spearCenter - spearDirection * 25.0;
-            else
-                next = pose.ToCharacterRenderSpaceForWorld(next);
+            SlugcatSpriteComposer.ResolveUmbilicalRenderEndpoints(pose, spearCenter,
+                spearDirection, segment, pointCount, ref previous, ref next);
         }
 
         private static void FillCircle(ISpriteCanvas graphics, Vec2 center, double radius, Color color)
@@ -1759,51 +1590,13 @@ namespace RainWorldDesktopPet.Graphics
         public static Color ResolveOriginalUmbilicalColor(int segment,
             int segmentCount, double life, double previousLife)
         {
-            if (segmentCount < 2) throw new ArgumentOutOfRangeException("segmentCount");
-            double fraction = MathUtil.InverseLerp(0.0, segmentCount - 1.0, segment);
-            // Spear.Umbilical.DrawSprites: Color.Lerp(fogColor,
-            // Color.Lerp(red, threadCol, .1 + .9 * Pow(f, .25 + life)),
-            // Min(life, previousLife)). There is no water-shininess term on
-            // the desktop, so its source factor remains zero.
-            Color threadGradient = LerpColor(Color.FromArgb(255, 255, 0, 0),
-                OriginalUmbilicalThread, 0.1 + 0.9 * Math.Pow(fraction,
-                    0.25 + Math.Max(0.0, life)));
-            return LerpColor(OriginalUmbilicalFog, threadGradient,
-                Math.Min(life, previousLife));
+            return SlugcatSpriteComposer.ResolveOriginalUmbilicalColor(segment,
+                segmentCount, life, previousLife);
         }
 
         private static Color LerpColor(Color from, Color to, double amount)
         {
-            amount = MathUtil.Clamp01(amount);
-            return Color.FromArgb(
-                MathUtil.Clamp((int)Math.Round(MathUtil.Lerp(from.A, to.A, amount)), 0, 255),
-                MathUtil.Clamp((int)Math.Round(MathUtil.Lerp(from.R, to.R, amount)), 0, 255),
-                MathUtil.Clamp((int)Math.Round(MathUtil.Lerp(from.G, to.G, amount)), 0, 255),
-                MathUtil.Clamp((int)Math.Round(MathUtil.Lerp(from.B, to.B, amount)), 0, 255));
-        }
-
-        private static Color HslToRgb(double hue, double saturation, double lightness)
-        {
-            hue -= Math.Floor(hue);
-            saturation = MathUtil.Clamp01(saturation);
-            lightness = MathUtil.Clamp01(lightness);
-            double chroma = (1.0 - Math.Abs(2.0 * lightness - 1.0)) * saturation;
-            double sector = hue * 6.0;
-            double secondary = chroma * (1.0 - Math.Abs(sector % 2.0 - 1.0));
-            double red = 0.0;
-            double green = 0.0;
-            double blue = 0.0;
-            if (sector < 1.0) { red = chroma; green = secondary; }
-            else if (sector < 2.0) { red = secondary; green = chroma; }
-            else if (sector < 3.0) { green = chroma; blue = secondary; }
-            else if (sector < 4.0) { green = secondary; blue = chroma; }
-            else if (sector < 5.0) { red = secondary; blue = chroma; }
-            else { red = chroma; blue = secondary; }
-            double match = lightness - chroma * 0.5;
-            return Color.FromArgb(255,
-                MathUtil.Clamp((int)Math.Round((red + match) * 255.0), 0, 255),
-                MathUtil.Clamp((int)Math.Round((green + match) * 255.0), 0, 255),
-                MathUtil.Clamp((int)Math.Round((blue + match) * 255.0), 0, 255));
+            return SlugcatSpriteComposer.LerpColor(from, to, amount);
         }
 
         private static void DrawCross(System.Drawing.Graphics graphics, Pen pen, Vec2 point, double radius)

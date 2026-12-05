@@ -239,8 +239,14 @@ namespace SlugcatWasm
             for (int i = 0; i < pets.Count; i++)
             {
                 SlugcatPose pose = pets[i].BuildPose();
+                Slugcat slugcat = pets[i].Slugcat;
+                ISpriteCatalog atlas = catalog.IsEmpty ? null : catalog;
                 draw.BeginPet(pose);
+                // Same order as the desktop renderer: spears behind, body, then
+                // Saint's tongue, spears in front and particles.
+                SlugcatSpriteComposer.ComposeSpears(slugcat, pose, pose.TimeStacker, false, atlas, draw);
                 SlugcatSpriteComposer.ComposeCharacter(pose, IsProfileAvailable(pose.SelectedSlugcat), draw);
+                SlugcatSpriteComposer.ComposeAbilityObjects(slugcat, pose, pose.TimeStacker, atlas, draw);
                 draw.EndPet();
             }
             return draw.ToArray();

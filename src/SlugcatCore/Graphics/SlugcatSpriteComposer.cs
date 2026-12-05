@@ -2,6 +2,8 @@ using System;
 using System.Drawing;
 using RainWorldDesktopPet.Core;
 using RainWorldDesktopPet.Creature;
+using RainWorldDesktopPet.Physics;
+using RainWorldDesktopPet.RainWorld;
 using RainWorldDesktopPet.Workshop;
 
 namespace RainWorldDesktopPet.Graphics
@@ -27,7 +29,9 @@ namespace RainWorldDesktopPet.Graphics
         /// </summary>
         void DrawTail(SlugcatPose pose, Color color);
 
-        // Procedural fallback primitives, used only when the atlas is missing.
+        // Shape primitives: the procedural fallback body, Saint's tongue,
+        // spear threads and simple particles. Point arrays are scratch buffers
+        // reused by the composer; sinks must not keep references to them.
         void FillPolygon(Color color, Vec2[] points);
         void DrawPolyline(Color color, double width, Vec2[] points);
         void FillCircle(Vec2 center, double radius, Color color);
@@ -92,6 +96,268 @@ namespace RainWorldDesktopPet.Graphics
                 DrawLimbs(sink, pose, 1, pose.VisualArmColor);
                 DrawProceduralHead(sink, pose, pose.VisualHeadColor);
             }
+        }
+
+        // Desktop has no RoomPalette, so use its fixed equivalent of the
+        // black/fog palette already used by the original-effect renderer.
+        public static readonly Color OriginalUmbilicalFog = Color.FromArgb(255, 92, 98, 105);
+        public static readonly Color OriginalUmbilicalThread = LerpColor(
+            Color.FromArgb(255, 242, 204, 140), OriginalUmbilicalFog, 0.2);
+
+        // Scratch buffers for shape calls (rendering is single-threaded).
+        private static readonly Vec2[] quad = new Vec2[4];
+        private static readonly Vec2[] triangle = new Vec2[3];
+        private static readonly Vec2[] segment = new Vec2[2];
+
+        /// <summary>
+        /// Spears on one side of the body: call with inFront = false before
+        /// ComposeCharacter (DrawSpears behind), and ComposeAbilityObjects after
+        /// it draws the ones in front.
+        /// </summary>
+        /// <param name="atlas">Used to check for the BioSpear sprite; null draws a plain line.</param>
+        public static void ComposeSpears(Slugcat slugcat, SlugcatPose pose, double interpolation,
+            bool inFront, ISpriteCatalog atlas, ISlugcatSpriteSink sink)
+        {
+            for (int i = 0; i < slugcat.Spears.Count; i++)
+            {
+                DesktopSpear spear = slugcat.Spears[i];
+                if (spear.InFrontOfPlayer != inFront) continue;
+                double spearOpacity = spear.Opacity;
+                if (spearOpacity <= 0.0) continue;
+                Vec2 center = spear.Chunk.RenderPosition(interpolation);
+                bool worldAnchored = spear.Mode != DesktopSpearMode.Held;
+                if (worldAnchored)
+                    center = pose.ToCharacterRenderSpaceForWorld(center);
+                Vec2 direction = MathUtil.SlerpDirection(
+                    spear.LastRotation, spear.Rotation, interpolation);
+                if (spear.HasUmbilical)
+                {
+                    Vec2[] current = spear.Umbilical;
+                    Vec2[] previousFrame = spear.LastUmbilical;
+                    double[] lives = spear.UmbilicalLife;
+                    for (int index = 1; index < current.Length; index++)
+                    {
+                        // Spear.Umbilical fades one short mesh section at a
+                        // time after NeedleDisconnect; do not collapse the
+                        // entire tether on the impact frame.
+                        double life = Math.Min(lives[index - 1], lives[index]);
+                        double opacity = MathUtil.InverseLerp(0.0, 0.3, life) *
+                            spearOpacity;
+                        if (opacity <= 0.0) continue;
+                        Color color = ResolveOriginalUmbilicalColor(index,
+                            current.Length, life, lives[index - 1]);
+                        color = Color.FromArgb((int)Math.Round(255.0 * opacity), color);
+                        Vec2 previous = Vec2.Lerp(previousFrame[index - 1],
+                            current[index - 1], interpolation);
+                        Vec2 next = Vec2.Lerp(previousFrame[index],
+                            current[index], interpolation);
+                        if (worldAnchored)
+                        {
+                            ResolveUmbilicalRenderEndpoints(pose, center, direction,
+                                index, current.Length, ref previous, ref next);
+                        }
+                        segment[0] = previous;
+                        segment[1] = next;
+                        sink.DrawPolyline(color, (float)(0.65 * opacity), segment);
+                    }
+                }
+
+                Color needleColor = spear.NeedleHasConnection
+                    ? Color.White
+                    : LerpColor(OutlineColor, Color.White, spear.NeedleFadeFraction);
+                needleColor = Color.FromArgb((int)Math.Round(
+                    needleColor.A * spearOpacity), needleColor);
+                string element = "BioSpear" + (spear.NeedleType + 1);
+                AtlasElement ignored;
+                if (atlas != null && atlas.TryGetElement(element, out ignored))
+                {
+                    double anchorY = spear.Mode == DesktopSpearMode.Thrown ||
+                        spear.Mode == DesktopSpearMode.StuckInCreature ? 0.85 : 0.5;
+                    sink.DrawSprite(element, center,
+                        SlugcatSpriteMath.AimScreen(Vec2.Zero, direction), 1.0, 1.0, 0.5,
+                        anchorY, needleColor, DmsSpriteSide.None);
+                }
+                else
+                {
+                    segment[0] = center - direction * 13.0;
+                    segment[1] = center + direction * 13.0;
+                    sink.DrawPolyline(needleColor, 2.0f, segment);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Everything drawn in front of the body: Saint's tongue, spears in
+        /// front, and the simple particles (sparks, water drips, soot marks).
+        /// Smoke, flashes, shockwaves and explosions need shader effects and are
+        /// left to the host renderer.
+        /// </summary>
+        public static void ComposeAbilityObjects(Slugcat slugcat, SlugcatPose pose,
+            double interpolation, ISpriteCatalog atlas, ISlugcatSpriteSink sink)
+        {
+            SaintAbilityController saint = slugcat.AbilityController as SaintAbilityController;
+            bool drawsTongue = saint != null && saint.Mode != SaintTongueMode.Retracted;
+            if (!drawsTongue && slugcat.Spears.Count == 0 &&
+                slugcat.AbilityEffects.Count == 0)
+            {
+                return;
+            }
+            if (drawsTongue)
+            {
+                Vec2[] currentRope = saint.RopeForRender;
+                Vec2[] previousRope = saint.LastRopeForRender;
+                Vec2 previousWorld = Vec2.Lerp(previousRope[0], currentRope[0],
+                    interpolation);
+                if (currentRope.Length > 1)
+                    previousWorld += (previousWorld - Vec2.Lerp(previousRope[1],
+                        currentRope[1], interpolation)).Normalized;
+                Vec2 previous = pose.ToCharacterRenderSpaceForWorld(previousWorld);
+                double stretch = saint.RopeStretchFactor;
+                for (int index = 1; index < currentRope.Length; index++)
+                {
+                    double fraction = index / (double)(currentRope.Length - 1);
+                    Vec2 next = index < currentRope.Length - 2
+                        ? pose.ToCharacterRenderSpaceForWorld(Vec2.Lerp(
+                            previousRope[index], currentRope[index], interpolation))
+                        : pose.FacePosition;
+                    Vec2 perpendicular = (previous - next).Normalized.Perpendicular;
+                    double width = 0.2 + 1.6 * MathUtil.Lerp(1.0, stretch,
+                        Math.Pow(Math.Sin(fraction * Math.PI), 0.7));
+                    double paletteFraction = Math.Max(0.0,
+                        Math.Sin(fraction * Math.PI));
+                    Color originalTongue = HslToRgb(
+                        MathUtil.Lerp(0.95, 1.0, paletteFraction), 1.0,
+                        MathUtil.Lerp(0.75, 0.9, Math.Pow(paletteFraction, 0.15)));
+                    Color tongueColor = LerpColor(Color.FromArgb(45, 45, 50),
+                        originalTongue, 0.7);
+                    quad[0] = previous - perpendicular * width;
+                    quad[1] = previous + perpendicular * width;
+                    quad[2] = next + perpendicular * width;
+                    quad[3] = next - perpendicular * width;
+                    sink.FillPolygon(tongueColor, quad);
+                    previous = next;
+                }
+            }
+
+            ComposeSpears(slugcat, pose, interpolation, true, atlas, sink);
+
+            for (int i = 0; i < slugcat.AbilityEffects.Count; i++)
+            {
+                AbilityEffect effect = slugcat.AbilityEffects[i];
+                Vec2 position = pose.ToCharacterRenderSpaceForWorld(Vec2.Lerp(
+                    effect.LastPosition, effect.Position, interpolation));
+                double life = MathUtil.Lerp(effect.LastLife, effect.Life, interpolation);
+                if (effect.Kind == AbilityEffectKind.ShockWave ||
+                    effect.Kind == AbilityEffectKind.ExplosionLight ||
+                    effect.Kind == AbilityEffectKind.ExplosionSpikes ||
+                    effect.Kind == AbilityEffectKind.Smoke ||
+                    effect.Kind == AbilityEffectKind.FlashingSmoke ||
+                    effect.Kind == AbilityEffectKind.Explosion)
+                {
+                    // Shader effects: drawn by the host (Direct3D on the desktop).
+                    continue;
+                }
+                else if (effect.Kind == AbilityEffectKind.SootMark)
+                {
+                    sink.FillCircle(position, effect.Radius,
+                        Color.FromArgb(MathUtil.Clamp((int)(105 * life), 0, 105), 18, 18, 18));
+                }
+                else if (effect.Kind == AbilityEffectKind.Spark ||
+                    effect.Kind == AbilityEffectKind.WaterDrip)
+                {
+                    Color trailColor = effect.Kind == AbilityEffectKind.Spark
+                        // Spark.DrawSprites leaves the FSprite alpha at its
+                        // default one. Its tail shortens only in the final
+                        // tenth of life; it does not fade every frame.
+                        ? Color.White
+                        : Color.FromArgb(MathUtil.Clamp((int)(210 * life), 0, 255), 220, 225, 235);
+                    Vec2 trail = pose.ToCharacterRenderSpaceForWorld(Vec2.Lerp(
+                        effect.PreviousPreviousPosition,
+                        effect.PreviousPreviousPreviousPosition, interpolation));
+                    if (Vec2.Distance(position, trail) < 9.0)
+                        trail = position - effect.Velocity.Normalized * 9.0;
+                    trail = Vec2.Lerp(position, trail,
+                        MathUtil.InverseLerp(0.0, 0.1, life));
+                    Vec2 axis = position - trail;
+                    if (axis.LengthSquared < 0.000001) axis = Vec2.Down;
+                    Vec2 perpendicular = axis.Normalized.Perpendicular * effect.Radius;
+                    triangle[0] = position + perpendicular;
+                    triangle[1] = position - perpendicular;
+                    triangle[2] = trail;
+                    sink.FillPolygon(trailColor, triangle);
+                }
+                else
+                {
+                    double progress = MathUtil.Clamp01(1.0 - life);
+                    sink.FillCircle(position, Math.Max(0.5, effect.Radius * progress),
+                        Color.FromArgb(MathUtil.Clamp((int)(160 * life), 0, 255), 255, 255, 255));
+                }
+            }
+        }
+
+        public static void ResolveUmbilicalRenderEndpoints(SlugcatPose pose,
+            Vec2 spearCenter, Vec2 spearDirection, int segmentIndex, int pointCount,
+            ref Vec2 previous, ref Vec2 next)
+        {
+            if (pose == null) throw new ArgumentNullException("pose");
+            if (segmentIndex == 1 && pose.Tail != null && pose.Tail.Length > 2)
+                previous = pose.Tail[2];
+            else
+                previous = pose.ToCharacterRenderSpaceForWorld(previous);
+            if (segmentIndex == pointCount - 1)
+                next = spearCenter - spearDirection * 25.0;
+            else
+                next = pose.ToCharacterRenderSpaceForWorld(next);
+        }
+
+        public static Color ResolveOriginalUmbilicalColor(int segmentIndex,
+            int segmentCount, double life, double previousLife)
+        {
+            if (segmentCount < 2) throw new ArgumentOutOfRangeException("segmentCount");
+            double fraction = MathUtil.InverseLerp(0.0, segmentCount - 1.0, segmentIndex);
+            // Spear.Umbilical.DrawSprites: Color.Lerp(fogColor,
+            // Color.Lerp(red, threadCol, .1 + .9 * Pow(f, .25 + life)),
+            // Min(life, previousLife)). There is no water-shininess term on
+            // the desktop, so its source factor remains zero.
+            Color threadGradient = LerpColor(Color.FromArgb(255, 255, 0, 0),
+                OriginalUmbilicalThread, 0.1 + 0.9 * Math.Pow(fraction,
+                    0.25 + Math.Max(0.0, life)));
+            return LerpColor(OriginalUmbilicalFog, threadGradient,
+                Math.Min(life, previousLife));
+        }
+
+        public static Color LerpColor(Color from, Color to, double amount)
+        {
+            amount = MathUtil.Clamp01(amount);
+            return Color.FromArgb(
+                MathUtil.Clamp((int)Math.Round(MathUtil.Lerp(from.A, to.A, amount)), 0, 255),
+                MathUtil.Clamp((int)Math.Round(MathUtil.Lerp(from.R, to.R, amount)), 0, 255),
+                MathUtil.Clamp((int)Math.Round(MathUtil.Lerp(from.G, to.G, amount)), 0, 255),
+                MathUtil.Clamp((int)Math.Round(MathUtil.Lerp(from.B, to.B, amount)), 0, 255));
+        }
+
+        public static Color HslToRgb(double hue, double saturation, double lightness)
+        {
+            hue -= Math.Floor(hue);
+            saturation = MathUtil.Clamp01(saturation);
+            lightness = MathUtil.Clamp01(lightness);
+            double chroma = (1.0 - Math.Abs(2.0 * lightness - 1.0)) * saturation;
+            double sector = hue * 6.0;
+            double secondary = chroma * (1.0 - Math.Abs(sector % 2.0 - 1.0));
+            double red = 0.0;
+            double green = 0.0;
+            double blue = 0.0;
+            if (sector < 1.0) { red = chroma; green = secondary; }
+            else if (sector < 2.0) { red = secondary; green = chroma; }
+            else if (sector < 3.0) { green = chroma; blue = secondary; }
+            else if (sector < 4.0) { green = secondary; blue = chroma; }
+            else if (sector < 5.0) { red = secondary; blue = chroma; }
+            else { red = chroma; blue = secondary; }
+            double match = lightness - chroma * 0.5;
+            return Color.FromArgb(255,
+                MathUtil.Clamp((int)Math.Round((red + match) * 255.0), 0, 255),
+                MathUtil.Clamp((int)Math.Round((green + match) * 255.0), 0, 255),
+                MathUtil.Clamp((int)Math.Round((blue + match) * 255.0), 0, 255));
         }
 
         public static Vec2[] BuildOriginalTailMeshVertices(SlugcatPose pose)
