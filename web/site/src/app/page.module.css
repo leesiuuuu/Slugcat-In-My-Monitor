@@ -1,0 +1,59 @@
+.page {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 32px 24px 0;
+}
+
+.header {
+  display: grid;
+  gap: 12px;
+  max-width: 720px;
+}
+
+.header p {
+  line-height: 1.5;
+  opacity: 0.8;
+}
+
+.controls {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-self: start;
+  padding: 10px 14px;
+  border: 2px solid currentColor;
+  border-radius: 8px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 80px;
+  align-items: flex-start;
+  margin-top: 64px;
+}
+
+.card {
+  width: 220px;
+  padding: 18px;
+  border: 2px solid currentColor;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--background) 85%, var(--foreground));
+}
+
+.tall {
+  width: 60px;
+  height: 320px;
+  writing-mode: vertical-rl;
+}
+
+.wide {
+  width: 520px;
+}
+
+.spacer {
+  min-height: 140vh;
+  margin-top: 120px;
+  opacity: 0.9;
+}

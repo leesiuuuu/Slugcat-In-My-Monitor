@@ -13,32 +13,28 @@ using RainWorldDesktopPet.Workshop;
 
 namespace RainWorldDesktopPet.Core
 {
-    public sealed class GameLoop : IDisposable
+    /// <summary>
+    /// Desktop host for one Slugcat. The shared tick lives in PetSimulation
+    /// (SlugcatCore); this adds Windows input, window refresh, food, Push To
+    /// Meow, DMS skins and the GDI/DirectComposition renderer around it.
+    /// </summary>
+    public sealed class GameLoop : IDisposable, IPetTickHooks
     {
         private readonly Stopwatch clock = Stopwatch.StartNew();
-        private readonly FixedTimeStep fixedTimeStep = new FixedTimeStep(SimulationConstants.LogicStepSeconds);
-        private readonly MouseTracker mouse = new MouseTracker();
-        private readonly MouseAttentionState mouseAttention = new MouseAttentionState();
+        private readonly PetSimulation simulation;
         private readonly bool managesWorldRefresh;
         private double lastTime;
         private double surfaceRefreshAccumulator;
-        private long simulationTick;
-        private readonly ParityDiagnostics parityDiagnostics = new ParityDiagnostics();
         private readonly Stopwatch renderMetricClock = Stopwatch.StartNew();
         private int renderFramesInSample;
-        private int simulationStepsLastFrame;
         private double renderFramesPerSecond;
         private double monitorRefreshRate;
         private readonly RainWorldAtlasSet atlas;
         private bool disposed;
-        private int offscreenTicks;
-        private Vec2 lastVisibleCenter;
-        private bool hasVisibleCenter;
         private readonly string baseAssetStatus;
         private readonly WorkshopLog workshopLog;
         private WorkshopCatalog workshopCatalog;
         private DmsSkinCatalog dmsSkins;
-        private SlugcatSize size = SlugcatSize.Large;
         private readonly Dictionary<string, string> dmsPartSelections =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly ISoundEventSink audioSink;
@@ -91,10 +87,6 @@ namespace RainWorldDesktopPet.Core
             Vec2 spawn = DesktopWorldTransform.ToSimulation(new Vec2(spawnX,
                 monitor.WorkArea.Bottom - DesktopWorldTransform.ToDesktopLength(
                     SimulationConstants.HipsChunkRadius + 2.0)));
-            Slugcat = new Slugcat(spawn, selectedSlugcat);
-            Slugcat.SetAudioSink(audioSink, audioSourceId);
-            lastVisibleCenter = Slugcat.Center;
-            hasVisibleCenter = true;
             // SlugNPCAI owns an AbstractCreature personality per NPC.  A
             // process-wide timestamp alone gives simultaneous desktop pets
             // the same random stream, which makes them select the same
@@ -102,25 +94,27 @@ namespace RainWorldDesktopPet.Core
             // pet receives an independent personality and decision stream.
             int aiSeed = unchecked(Environment.TickCount * 397 ^
                 (spawnIndex + 1) * 7919);
-            AI = new DesktopPetAI(aiSeed, spawnIndex);
+            RainWorldAssetLoader assetLoader = new RainWorldAssetLoader(installation);
+            atlas = assetLoader.TryLoadPlayerAtlas();
+            AssetStatus = assetLoader.Status;
+            simulation = new PetSimulation(World, spawn, selectedSlugcat, aiSeed, spawnIndex, atlas);
+            simulation.Hooks = this;
+            Slugcat = simulation.Slugcat;
+            AI = simulation.AI;
+            Graphics = simulation.Graphics;
+            Slugcat.SetAudioSink(audioSink, audioSourceId);
             Foods = new DesktopFoodManager(unchecked(aiSeed ^ 0x45A91));
             meowController = new PushToMeowController(
                 sharedAudioSink as IPushToMeowSource,
                 unchecked(aiSeed ^ 0x6D656F77));
-            AI.Attention.SetTarget(AttentionKind.RandomPoint,
-                spawn + new Vec2(Slugcat.State.Facing * 60.0, -20.0));
-            RainWorldAssetLoader assetLoader = new RainWorldAssetLoader(installation);
-            atlas = assetLoader.TryLoadPlayerAtlas();
-            AssetStatus = assetLoader.Status;
             SlugcatGraphicsProfile requested = Slugcat.SelectedSlugcat.Graphics;
             string missing;
             if (!requested.IsAvailable(atlas, out missing))
             {
                 AssetStatus += (" Selected Slugcat uses procedural fallback for missing " + missing + ".");
             }
-            Graphics = new SlugcatGraphics(Slugcat, requested, atlas);
             baseAssetStatus = AssetStatus;
-            mouse.Sample(SimulationConstants.LogicStepSeconds);
+            simulation.Mouse.Sample(SimulationConstants.LogicStepSeconds);
             Renderer = new SpriteRenderer(atlas);
 #if DEBUG
             workshopLog = new WorkshopLog(true);
@@ -138,6 +132,7 @@ namespace RainWorldDesktopPet.Core
         public readonly SlugcatGraphics Graphics;
         public readonly SpriteRenderer Renderer;
         public readonly RainWorldInstallation Installation;
+        public PetSimulation Simulation { get { return simulation; } }
 
         // Slugpup needs the More Slugcats atlas, either ingested into the exe or
         // available from the install. Installation may be null when running
@@ -151,21 +146,29 @@ namespace RainWorldDesktopPet.Core
             }
         }
         public string AssetStatus { get; private set; }
-        public bool DebugEnabled { get; set; }
-        public bool Paused { get; set; }
+        public bool DebugEnabled
+        {
+            get { return simulation.DebugEnabled; }
+            set { simulation.DebugEnabled = value; }
+        }
+        public bool Paused
+        {
+            get { return simulation.Paused; }
+            set { simulation.Paused = value; }
+        }
         public SlugcatProfile SelectedSlugcat { get { return Slugcat.SelectedSlugcat; } }
-        public double Interpolation { get { return fixedTimeStep.Alpha; } }
-        public long SimulationTick { get { return simulationTick; } }
+        public double Interpolation { get { return simulation.Interpolation; } }
+        public long SimulationTick { get { return simulation.SimulationTick; } }
         public double RenderFramesPerSecond { get { return renderFramesPerSecond; } }
         public double MonitorRefreshRate { get { return monitorRefreshRate; } }
-        public MouseAttentionState MouseAttention { get { return mouseAttention; } }
+        public MouseAttentionState MouseAttention { get { return simulation.MouseAttention; } }
         public DesktopPetCommand Command { get { return AI.Command; } }
-        internal bool CommandSelectionPending { get; private set; }
+        internal bool CommandSelectionPending { get { return simulation.CommandSelectionPending; } }
         public SlugcatAppearance Appearance { get { return Slugcat.Appearance; } }
         public SlugcatSkin Skin { get { return Graphics.VisualProfile.Skin; } }
-        public int OffscreenRecoveryCount { get; private set; }
-        public SlugcatSize Size { get { return size; } }
-        public double VisualSizeMultiplier { get { return SlugcatSizeSettings.Multiplier(size); } }
+        public int OffscreenRecoveryCount { get { return simulation.OffscreenRecoveryCount; } }
+        public SlugcatSize Size { get { return simulation.Size; } }
+        public double VisualSizeMultiplier { get { return simulation.VisualSizeMultiplier; } }
         public string AudioStatus
         {
             get { return audioSink == null ? "audio disabled" : audioSink.Status; }
@@ -178,17 +181,14 @@ namespace RainWorldDesktopPet.Core
 
         internal void SetCommandSelectionPending(bool pending)
         {
-            CommandSelectionPending = pending;
+            simulation.CommandSelectionPending = pending;
         }
 
         internal static VirtualInput ApplyCommandSelectionGate(
             VirtualInput input, bool selectionPending)
         {
-            // Keep AI, attention, voice, graphics, and physics on their normal
-            // fixed-step path. Only locomotion intent waits for the user choice.
-            return selectionPending ? VirtualInput.Neutral : input;
+            return PetSimulation.ApplyCommandSelectionGate(input, selectionPending);
         }
-
         public bool TryGetAtlasSprite(string name, bool original, out AtlasSprite sprite)
         {
             sprite = null;
@@ -278,9 +278,8 @@ namespace RainWorldDesktopPet.Core
             // Keep the clock monotonic for AI and mouse-attention timestamps,
             // but discard the long suspended interval before the next update.
             lastTime = clock.Elapsed.TotalSeconds;
-            fixedTimeStep.Reset();
+            simulation.ResetFrameTiming();
             surfaceRefreshAccumulator = 0.0;
-            simulationStepsLastFrame = 0;
             renderFramesInSample = 0;
             renderFramesPerSecond = 0.0;
             renderMetricClock.Restart();
@@ -291,24 +290,14 @@ namespace RainWorldDesktopPet.Core
             double now = clock.Elapsed.TotalSeconds;
             double elapsed = lastTime <= 0.0 ? SimulationConstants.LogicStepSeconds : now - lastTime;
             lastTime = now;
+            MouseTracker mouse = simulation.Mouse;
             mouse.Sample(elapsed);
-            Vec2 worldPointer;
-            Vec2 visualPointer;
-            ResolvePointerSpaces(mouse.Position, Slugcat.Center,
-                VisualSizeMultiplier, out worldPointer, out visualPointer);
-            Vec2 visualPointerVelocity = mouse.Velocity / VisualSizeMultiplier;
             // Food is a desktop/world object while it is being positioned.
             // Never feed it the character-local pointer that is scaled around
             // Slugcat.Center for Small/Normal visual sizes.
-            Foods.MoveDraggedFood(worldPointer);
-            if (Paused)
-            {
-                mouse.ConsumeClick();
-                fixedTimeStep.Reset();
-                return;
-            }
+            Foods.MoveDraggedFood(mouse.Position);
 
-            if (managesWorldRefresh)
+            if (!Paused && managesWorldRefresh)
             {
                 World.TryApplyPendingRefresh();
                 surfaceRefreshAccumulator += elapsed;
@@ -319,52 +308,27 @@ namespace RainWorldDesktopPet.Core
                 }
             }
 
-            fixedTimeStep.AddElapsed(elapsed);
-            int steps = 0;
-            while (steps < 3 && fixedTimeStep.ConsumeStep())
-            {
-                Foods.StepPhysics(World);
-                if (!Slugcat.State.Conscious || Slugcat.State.Dead ||
-                    Slugcat.State.StunCounter > 0)
-                {
-                    mouse.ConsumeClick();
-                    mouseAttention.Suppress(now, visualPointer, Graphics.Head.Position);
-                }
-                else
-                {
-                    mouseAttention.Update(now, visualPointer, mouse.ConsumeClick(), Graphics.Head.Position);
-                }
-                VirtualInput input = Slugcat.IsGrabbed
-                    ? VirtualInput.Neutral
-                    : AI.Step(Slugcat, World, mouse, mouseAttention);
-                VirtualInput foodInput;
-                if (!Slugcat.IsGrabbed && AI.Command == DesktopPetCommand.Move &&
-                    Foods.TryProduceInput(Slugcat, Graphics,
-                    AI.Attention, out foodInput)) input = foodInput;
-                input = ApplyCommandSelectionGate(input, CommandSelectionPending);
-                Slugcat.Step(input, World, visualPointer, visualPointerVelocity);
-                meowController.Step(Slugcat, Graphics, Foods.FullnessRatio,
-                    simulationTick);
-                RecoverFromDesktopEscape();
-                if (!Slugcat.State.Conscious || Slugcat.State.Dead ||
-                    Slugcat.State.StunCounter > 0)
-                    mouseAttention.Suppress(now, visualPointer, Graphics.Head.Position);
-                if (DebugEnabled)
-                    parityDiagnostics.ObserveSurfaceState(Slugcat, World, input, simulationTick);
-                Foods.PrepareHeldHandPose(Slugcat, Graphics);
-                Graphics.Step(AI.Attention, AI.OriginalAttentionTarget,
-                    AI.MouseAttentionActive && Slugcat.State.Conscious &&
-                        !Slugcat.State.Dead && Slugcat.State.StunCounter < 1,
-                    World);
-                Foods.StepInteraction(Slugcat, Graphics);
-                simulationTick++;
-                steps++;
-            }
-            // MainLoopProcess.RawUpdate zeroes myTimeStacker after the third
-            // catch-up Update, preventing a stalled desktop from spiralling.
-            if (steps == 3) fixedTimeStep.Reset();
-            simulationStepsLastFrame = steps;
+            simulation.Advance(elapsed, now);
         }
+
+        // IPetTickHooks: desktop food and Push To Meow at their original points in the tick.
+        void IPetTickHooks.BeforeTick(PetSimulation sim) { Foods.StepPhysics(World); }
+
+        VirtualInput IPetTickHooks.AdjustMoveInput(PetSimulation sim, VirtualInput input)
+        {
+            VirtualInput foodInput;
+            return Foods.TryProduceInput(Slugcat, Graphics, AI.Attention, out foodInput)
+                ? foodInput : input;
+        }
+
+        void IPetTickHooks.AfterSlugcatStep(PetSimulation sim)
+        {
+            meowController.Step(Slugcat, Graphics, Foods.FullnessRatio, sim.SimulationTick);
+        }
+
+        void IPetTickHooks.BeforeGraphicsStep(PetSimulation sim) { Foods.PrepareHeldHandPose(Slugcat, Graphics); }
+
+        void IPetTickHooks.AfterTick(PetSimulation sim) { Foods.StepInteraction(Slugcat, Graphics); }
 
         public bool FeedDangleFruit()
         {
@@ -383,97 +347,22 @@ namespace RainWorldDesktopPet.Core
 
         public SlugcatPose BuildPose()
         {
-            SlugcatPose pose = Graphics.BuildPose(Interpolation, AI.Attention,
-                simulationTick, DebugEnabled);
-            pose.CharacterRenderScale = SimulationConstants.CharacterRenderScale *
-                VisualSizeMultiplier;
-            pose.UpdateGraphicsBounds();
-            pose.LogicTicksPerSecond = SimulationConstants.LogicTicksPerSecond;
-            pose.LogicStepSeconds = fixedTimeStep.StepSeconds;
-            pose.AccumulatorSeconds = fixedTimeStep.AccumulatorSeconds;
-            pose.SimulationTimeSeconds = simulationTick * SimulationConstants.LogicStepSeconds;
-            pose.SimulationStepsLastFrame = simulationStepsLastFrame;
+            SlugcatPose pose = simulation.BuildPose();
             pose.RenderFramesPerSecond = renderFramesPerSecond;
             pose.MonitorRefreshRate = monitorRefreshRate;
-            pose.MousePosition = mouseAttention.MousePosition;
-            pose.MouseDistanceToHead = mouseAttention.DistanceToHead;
-            pose.MouseAttentionRadius = mouseAttention.Radius;
-            pose.LastRelevantMouseClickTime = mouseAttention.LastRelevantClickTime;
-            pose.TimeSinceRelevantMouseClick = mouseAttention.TimeSinceRelevantClick;
-            pose.MouseAttentionTimeout = mouseAttention.TimeoutSeconds;
-            pose.MouseAttentionActive = mouseAttention.IsActive;
-            MonitorInfo currentMonitor = World.FindMonitor(Slugcat.Center);
-            pose.CurrentMonitorName = currentMonitor.Name;
-            pose.CurrentMonitorId = currentMonitor.TerrainId;
-            pose.CurrentMonitorBounds = currentMonitor.Bounds;
-            pose.CurrentMonitorWorkArea = currentMonitor.WorkArea;
-            pose.CurrentTaskbarBounds = currentMonitor.TaskbarBounds;
-            pose.CurrentTaskbarEdge = currentMonitor.TaskbarEdge;
-            pose.CurrentMonitorFloorY = DesktopWorldTransform.ToSimulationLength(
-                currentMonitor.FloorY);
-
-            BodyChunk surfaceChunk = Slugcat.BodyChunks[1].SupportingSurfaceId != 0
-                ? Slugcat.BodyChunks[1]
-                : Slugcat.BodyChunks[0];
-            if (surfaceChunk.SupportingSurfaceId != 0)
-            {
-                pose.CurrentSurfaceId = surfaceChunk.SupportingSurfaceId;
-                pose.CurrentSurfaceKind = surfaceChunk.SupportingSurfaceKind;
-            }
-            else
-            {
-                surfaceChunk = Slugcat.BodyChunks[0].WallSurfaceId != 0
-                    ? Slugcat.BodyChunks[0]
-                    : Slugcat.BodyChunks[1];
-                pose.CurrentSurfaceId = surfaceChunk.WallSurfaceId;
-                pose.CurrentSurfaceKind = surfaceChunk.WallSurfaceKind;
-            }
-            DesktopSurface currentSurface;
-            if (pose.CurrentSurfaceId != 0 && World.TryGetSurface(
-                pose.CurrentSurfaceId, pose.CurrentSurfaceKind, out currentSurface))
-            {
-                pose.CurrentSurfaceLeft = currentSurface.Left;
-                pose.CurrentSurfaceRight = currentSurface.Right;
-                pose.CurrentSurfaceTop = currentSurface.Top;
-            }
-            else
-            {
-                pose.CurrentSurfaceId = 0;
-                pose.CurrentSurfaceKind = DesktopSurfaceKind.ScreenEdge;
-                pose.CurrentSurfaceLeft = 0.0;
-                pose.CurrentSurfaceRight = 0.0;
-                pose.CurrentSurfaceTop = 0.0;
-            }
-            if (DebugEnabled) parityDiagnostics.Observe(pose);
             return pose;
         }
 
         public bool HitTest(Vec2 screenPoint)
         {
-            Vec2 worldPoint;
-            Vec2 simulationPoint;
-            ResolvePointerSpaces(DesktopWorldTransform.ToSimulation(screenPoint),
-                Slugcat.Center, VisualSizeMultiplier, out worldPoint,
-                out simulationPoint);
-            return Foods.HitTest(worldPoint) ||
-                Slugcat.HitTest(simulationPoint) ||
-                Vec2.Distance(simulationPoint, Graphics.Head.Position) < 17.0;
+            return Foods.HitTest(DesktopWorldTransform.ToSimulation(screenPoint)) ||
+                simulation.HitTestSlugcat(screenPoint);
         }
 
         public bool BeginGrab(Vec2 screenPoint)
         {
-            Vec2 worldPoint;
-            Vec2 simulationPoint;
-            ResolvePointerSpaces(DesktopWorldTransform.ToSimulation(screenPoint),
-                Slugcat.Center, VisualSizeMultiplier, out worldPoint,
-                out simulationPoint);
-            if (Foods.TryBeginDrag(worldPoint)) return true;
-            if (Slugcat.Grab(simulationPoint)) return true;
-            if (Vec2.Distance(simulationPoint, Graphics.Head.Position) < 17.0)
-            {
-                return Slugcat.Grab(Slugcat.BodyChunks[0].Position);
-            }
-            return false;
+            if (Foods.TryBeginDrag(DesktopWorldTransform.ToSimulation(screenPoint))) return true;
+            return simulation.TryGrabSlugcat(screenPoint);
         }
 
         public void EndGrab()
@@ -482,106 +371,28 @@ namespace RainWorldDesktopPet.Core
             // units. Character dragging alone needs the inverse visual-size scale.
             if (Foods.IsDragging)
             {
-                Foods.EndDrag(Vec2.ClampMagnitude(mouse.Velocity /
+                Foods.EndDrag(Vec2.ClampMagnitude(simulation.Mouse.Velocity /
                     SimulationConstants.LogicTicksPerSecond, 25.0));
                 return;
             }
-            Slugcat.Release(mouse.Velocity / VisualSizeMultiplier);
+            simulation.ReleaseSlugcat();
         }
 
-        public void SetSize(SlugcatSize value)
-        {
-            // Reject invalid values at the setting boundary so every renderer,
-            // hit-test, and pointer conversion keeps a finite positive scale.
-            SlugcatSizeSettings.Multiplier(value);
-            size = value;
-            Slugcat.SetSizeScale(VisualSizeMultiplier);
-        }
+        public void SetSize(SlugcatSize value) { simulation.SetSize(value); }
 
-        public Vec2 ToRenderedScreen(Vec2 simulationPoint)
-        {
-            return DesktopWorldTransform.ToDesktop(Slugcat.Center +
-                (simulationPoint - Slugcat.Center) * VisualSizeMultiplier);
-        }
+        public Vec2 ToRenderedScreen(Vec2 simulationPoint) { return simulation.ToRenderedScreen(simulationPoint); }
 
-        public double ToRenderedScreenLength(double simulationLength)
-        {
-            return DesktopWorldTransform.ToDesktopLength(simulationLength *
-                VisualSizeMultiplier);
-        }
-
-        private Vec2 PointerToSimulation(Vec2 normalSimulationPoint)
-        {
-            Vec2 worldPointer;
-            Vec2 characterPointer;
-            ResolvePointerSpaces(normalSimulationPoint, Slugcat.Center,
-                VisualSizeMultiplier, out worldPointer, out characterPointer);
-            return characterPointer;
-        }
+        public double ToRenderedScreenLength(double simulationLength) { return simulation.ToRenderedScreenLength(simulationLength); }
 
         internal static void ResolvePointerSpaces(Vec2 normalSimulationPoint,
             Vec2 characterCenter, double visualSizeMultiplier,
             out Vec2 worldPointer, out Vec2 characterPointer)
         {
-            if (visualSizeMultiplier <= 0.0 ||
-                double.IsNaN(visualSizeMultiplier) ||
-                double.IsInfinity(visualSizeMultiplier))
-                throw new ArgumentOutOfRangeException("visualSizeMultiplier");
-            worldPointer = normalSimulationPoint;
-            characterPointer = characterCenter +
-                (normalSimulationPoint - characterCenter) / visualSizeMultiplier;
+            PetSimulation.ResolvePointerSpaces(normalSimulationPoint, characterCenter,
+                visualSizeMultiplier, out worldPointer, out characterPointer);
         }
 
-        private void RecoverFromDesktopEscape()
-        {
-            if (Slugcat.IsGrabbed)
-            {
-                offscreenTicks = 0;
-                return;
-            }
-
-            IList<MonitorInfo> monitors = World.CurrentSnapshot.Monitors;
-            if (DesktopRecovery.IsNearAnyMonitor(Slugcat.Center, monitors))
-            {
-                lastVisibleCenter = Slugcat.Center;
-                hasVisibleCenter = true;
-                offscreenTicks = 0;
-                return;
-            }
-            if (DesktopRecovery.IsAboveMonitorCeiling(Slugcat.Center, monitors))
-            {
-                offscreenTicks = 0;
-                return;
-            }
-
-            offscreenTicks++;
-            bool hardEscape = DesktopRecovery.IsFarOutsideVirtualDesktop(
-                Slugcat.Center, World.VirtualBounds);
-            if (!hardEscape && offscreenTicks < DesktopRecovery.OffscreenGraceTicks) return;
-
-            Vec2 preferred = hasVisibleCenter ? lastVisibleCenter : Slugcat.Center;
-            Vec2 safeHips = DesktopRecovery.FindSafeHipsPosition(preferred, monitors,
-                SimulationConstants.HipsChunkRadius);
-            Vec2 delta = safeHips - Slugcat.BodyChunks[1].Position;
-            Slugcat.Reposition(safeHips);
-            Graphics.ApplyMovingSurfaceDelta(delta);
-            AI.Attention.SetTarget(AttentionKind.RandomPoint,
-                Slugcat.Center + new Vec2(Slugcat.State.Facing * 60.0, -20.0));
-            lastVisibleCenter = Slugcat.Center;
-            hasVisibleCenter = true;
-            offscreenTicks = 0;
-            OffscreenRecoveryCount++;
-        }
-
-        public void SetSelectedSlugcat(SlugcatId id)
-        {
-            SlugcatProfile next = SlugcatProfiles.Get(id);
-            // No frame can observe mixed physics/graphics: switch the model,
-            // clear incompatible ability state, then rebuild graphics before
-            // the next fixed update or render.
-            Slugcat.SetSelectedSlugcat(id);
-            Graphics.SetGraphicsProfile(next.Graphics, atlas);
-        }
+        public void SetSelectedSlugcat(SlugcatId id) { simulation.SetSelectedSlugcat(id); }
 
         public void SetVariant(SlugcatVariant variant)
         {

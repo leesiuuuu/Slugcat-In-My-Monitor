@@ -24,9 +24,14 @@ namespace RainWorldDesktopPet.Graphics
         private static readonly object logSync = new object();
         private static readonly Queue<PendingLog> pendingLogs = new Queue<PendingLog>();
         private static readonly AutoResetEvent logSignal = new AutoResetEvent(false);
+        private static bool writerStarted;
 
-        static ParityDiagnostics()
+        // Started on the first log instead of in a static constructor, so merely
+        // creating diagnostics never needs a thread (the browser has none).
+        private static void EnsureWriterStarted()
         {
+            if (writerStarted) return;
+            writerStarted = true;
             Thread writer = new Thread(LogWriterMain);
             writer.IsBackground = true;
             writer.Name = "Slugcat parity diagnostics";
@@ -305,6 +310,7 @@ namespace RainWorldDesktopPet.Graphics
         {
             lock (logSync)
             {
+                EnsureWriterStarted();
                 while (pendingLogs.Count >= 128) pendingLogs.Dequeue();
                 pendingLogs.Enqueue(new PendingLog { Path = path, Text = value });
             }

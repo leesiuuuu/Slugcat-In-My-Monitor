@@ -1,0 +1,27 @@
+<!--
+  Browser host for the shared Slugcat simulation. Compiles SlugcatCore's source
+  directly (the core project itself targets .NET Framework 4.8 for the desktop),
+  so this build doubles as the check that the core stays platform-neutral.
+  Build output is copied into the Next.js app by web/site's "wasm" npm script.
+-->
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RootNamespace>SlugcatWasm</RootNamespace>
+    <!-- CA1416: ParityDiagnostics' log thread is only started when debug
+         logging is on, which the web host never enables. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="..\..\src\SlugcatCore\**\*.cs"
+             Exclude="..\..\src\SlugcatCore\Properties\**;..\..\src\SlugcatCore\obj\**;..\..\src\SlugcatCore\bin\**"
+             LinkBase="SlugcatCore" />
+  </ItemGroup>
+</Project>

@@ -55,15 +55,9 @@ namespace RainWorldDesktopPet.Graphics
         private readonly Bitmap shockWaveShaderMask;
         private const int TailRasterSize = 128;
         private const int ResourceCacheLimit = 1024;
-        public const int OriginalTailMeshVertexCount = 15;
-        public const int OriginalTailMeshTriangleCount = 13;
-        private static readonly int[,] TailTriangles =
-        {
-            { 0, 1, 2 }, { 1, 2, 3 }, { 4, 5, 6 }, { 5, 6, 7 },
-            { 8, 9, 10 }, { 9, 10, 11 }, { 12, 13, 14 },
-            { 2, 3, 4 }, { 3, 4, 5 }, { 6, 7, 8 }, { 7, 8, 9 },
-            { 10, 11, 12 }, { 11, 12, 13 }
-        };
+        public const int OriginalTailMeshVertexCount = SlugcatSpriteComposer.OriginalTailMeshVertexCount;
+        public const int OriginalTailMeshTriangleCount = SlugcatSpriteComposer.OriginalTailMeshTriangleCount;
+        private static readonly int[,] TailTriangles = SlugcatSpriteComposer.TailTriangles;
         private static readonly int[] TailLeftEdge =
         {
             0, 2, 4, 6, 8, 10, 12, 14
@@ -76,10 +70,53 @@ namespace RainWorldDesktopPet.Graphics
         private RenderSpace activeRenderSpace;
         private readonly Dictionary<string, DmsSkinDefinition> dmsParts =
             new Dictionary<string, DmsSkinDefinition>(StringComparer.OrdinalIgnoreCase);
+        private readonly CanvasSpriteSink characterSink;
+
+        // Draws SlugcatSpriteComposer's calls onto the active canvas, through the
+        // renderer's own DMS-aware DrawElement and rasterized tail.
+        private sealed class CanvasSpriteSink : ISlugcatSpriteSink
+        {
+            private readonly SpriteRenderer renderer;
+            public ISpriteCanvas Canvas;
+
+            public CanvasSpriteSink(SpriteRenderer renderer) { this.renderer = renderer; }
+
+            public void DrawSprite(string element, Vec2 position, double rotation, double scaleX,
+                double scaleY, double anchorX, double anchorY, Color tint, DmsSpriteSide side)
+            {
+                renderer.DrawElement(Canvas, element, position, rotation, scaleX, scaleY,
+                    anchorX, anchorY, tint, side);
+            }
+
+            public void DrawTail(SlugcatPose pose, Color color) { renderer.DrawTail(Canvas, pose, color); }
+
+            public void FillPolygon(Color color, Vec2[] points) { Canvas.FillPolygon(color, ToPoints(points)); }
+
+            public void DrawPolyline(Color color, double width, Vec2[] points)
+            {
+                if (points.Length == 2)
+                    Canvas.DrawLine(color, (float)width, points[0].ToPointF(), points[1].ToPointF());
+                else
+                    Canvas.DrawLines(color, (float)width, ToPoints(points));
+            }
+
+            public void FillCircle(Vec2 center, double radius, Color color)
+            {
+                SpriteRenderer.FillCircle(Canvas, center, radius, color);
+            }
+
+            private static PointF[] ToPoints(Vec2[] points)
+            {
+                PointF[] result = new PointF[points.Length];
+                for (int i = 0; i < points.Length; i++) result[i] = points[i].ToPointF();
+                return result;
+            }
+        }
 
         public SpriteRenderer(RainWorldAtlasSet atlas)
         {
             this.atlas = atlas;
+            characterSink = new CanvasSpriteSink(this);
             tailRaster = new Bitmap(TailRasterSize, TailRasterSize,
                 PixelFormat.Format32bppPArgb);
             tailRasterGraphics = System.Drawing.Graphics.FromImage(tailRaster);
@@ -237,37 +274,16 @@ namespace RainWorldDesktopPet.Graphics
 
                 bool profileAtlasAvailable = IsProfileAtlasAvailable(pose.SelectedSlugcat);
                 DrawSpears(graphics, slugcat, pose, pose.TimeStacker, false);
-                if (profileAtlasAvailable)
+                // Draw order and per-sprite transforms come from the shared
+                // composer (SlugcatCore); characterSink draws them with GDI/D2D.
+                characterSink.Canvas = graphics;
+                try
                 {
-                    // Dress My Slugcat reorders PlayerGraphics' Futile nodes
-                    // after AddToContainer: tail(2) behind legs(4) behind
-                    // hips(1), then one arm behind the body and the other
-                    // behind the head according to flipDirection.  Applying
-                    // an individual DMS part must preserve that exact order.
-                    if (pose.Facing >= 0) DrawAtlasArm(graphics, pose, 1, pose.VisualArmColor); // 6
-                    else DrawAtlasArm(graphics, pose, 0, pose.VisualArmColor); // 5
-                    DrawAtlasBody(graphics, pose); // 0
-                    DrawTail(graphics, pose, pose.VisualTailColor); // 2
-                    DrawAtlasLegs(graphics, pose); // 4
-                    DrawAtlasHips(graphics, pose); // 1
-                    // Spearmaster's TailSpeckles are inserted at original
-                    // sprite index 3, before the front arm and head.
-                    DrawExtraGraphics(graphics, pose, ExtraGraphicsLayer.AfterTailBeforeHead);
-                    if (pose.Facing >= 0) DrawAtlasArm(graphics, pose, 0, pose.VisualArmColor); // 5
-                    else DrawAtlasArm(graphics, pose, 1, pose.VisualArmColor); // 6
-                    DrawAtlasHeadPart(graphics, pose, pose.VisualHeadColor, false); // 3
-                    DrawExtraGraphics(graphics, pose, ExtraGraphicsLayer.BehindFace);
-                    // The DMS hook moves Rivulet's gills directly behind FaceA.
-                    DrawExtraGraphics(graphics, pose, ExtraGraphicsLayer.InFront);
-                    DrawAtlasHeadPart(graphics, pose, pose.VisualHeadColor, true); // 9
+                    SlugcatSpriteComposer.ComposeCharacter(pose, profileAtlasAvailable, characterSink);
                 }
-                else
+                finally
                 {
-                    DrawTail(graphics, pose, pose.VisualTailColor);
-                    DrawLimbs(graphics, pose, 0, pose.VisualArmColor);
-                    DrawProceduralBody(graphics, pose);
-                    DrawLimbs(graphics, pose, 1, pose.VisualArmColor);
-                    DrawHead(graphics, pose, false, pose.VisualHeadColor);
+                    characterSink.Canvas = null;
                 }
                 DrawAbilityObjects(graphics, slugcat, pose, pose.TimeStacker);
 
@@ -655,49 +671,12 @@ namespace RainWorldDesktopPet.Graphics
 
         public static Vec2[] BuildOriginalTailMeshVertices(SlugcatPose pose)
         {
-            if (pose == null) throw new ArgumentNullException("pose");
-            if (pose.Tail == null || pose.Tail.Length < 4 ||
-                pose.TailRadii == null || pose.TailRadii.Length < 4)
-                throw new ArgumentException("The original PlayerGraphics tail requires four segments.", "pose");
-
-            Vec2[] vertices = new Vec2[OriginalTailMeshVertexCount];
-            PopulateOriginalTailMeshVertices(pose, vertices);
-            return vertices;
+            return SlugcatSpriteComposer.BuildOriginalTailMeshVertices(pose);
         }
 
         private static void PopulateOriginalTailMeshVertices(SlugcatPose pose, Vec2[] vertices)
         {
-            Vec2 previous = (pose.Hips * 3.0 + pose.Chest) / 4.0;
-            pose.TailRoot = previous;
-            double previousRadius = pose.TailRootRadius;
-            for (int i = 0; i < 4; i++)
-            {
-                Vec2 current = pose.Tail[i];
-                Vec2 direction = (current - previous).Normalized;
-                Vec2 perpendicular = direction.Perpendicular;
-                pose.TailCrossSectionCenters[i] = previous;
-                pose.TailTangents[i] = direction;
-                pose.TailPerpendiculars[i] = perpendicular;
-                double halfAdvance = i == 0 ? 0.0 : Vec2.Distance(current, previous) / 5.0;
-                Vec2 previousWidth = perpendicular * previousRadius;
-                vertices[i * 4] = previous - previousWidth + direction * halfAdvance;
-                vertices[i * 4 + 1] = previous + previousWidth + direction * halfAdvance;
-                if (i < 3)
-                {
-                    Vec2 currentWidth = perpendicular * pose.TailRadii[i];
-                    vertices[i * 4 + 2] = current - currentWidth - direction * halfAdvance;
-                    vertices[i * 4 + 3] = current + currentWidth - direction * halfAdvance;
-                }
-                else
-                {
-                    vertices[14] = current;
-                }
-                previousRadius = pose.TailRadii[i];
-                previous = current;
-            }
-            pose.TailTip = pose.Tail[3];
-            Array.Copy(vertices, pose.TailMeshVertices,
-                OriginalTailMeshVertexCount);
+            SlugcatSpriteComposer.PopulateOriginalTailMeshVertices(pose, vertices);
         }
 
         private SolidBrush GetBodyBrush(Color color)
@@ -713,170 +692,6 @@ namespace RainWorldDesktopPet.Graphics
             brush = new SolidBrush(color);
             bodyBrushes[color.ToArgb()] = brush;
             return brush;
-        }
-
-        private static void DrawLimbs(ISpriteCanvas graphics, SlugcatPose pose, int layer, Color bodyColor)
-        {
-            int sideIndex = layer == 0 ? 0 : 1;
-            DrawLimb(graphics, pose.Chest, pose.Elbows[sideIndex], pose.Hands[sideIndex], 5.0f, bodyColor);
-            DrawLimb(graphics, pose.Hips, pose.Knees[sideIndex], pose.Feet[sideIndex], 5.5f, bodyColor);
-        }
-
-        private static void DrawLimb(ISpriteCanvas graphics, Vec2 start, Vec2 joint, Vec2 end, float width, Color bodyColor)
-        {
-            PointF[] points = { start.ToPointF(), joint.ToPointF(), end.ToPointF() };
-            graphics.DrawLines(OutlineColor, width + 4.0f, points);
-            graphics.DrawLines(bodyColor, width, points);
-            FillCircle(graphics, end, width * 0.65, bodyColor);
-        }
-
-        private static void DrawProceduralBody(ISpriteCanvas graphics, SlugcatPose pose)
-        {
-            float bodyWidth = (float)((18.0 - pose.LandingCompression * 2.5) * pose.VisualBodyScale);
-            graphics.DrawLine(OutlineColor, bodyWidth + 6.0f,
-                pose.Chest.ToPointF(), pose.Hips.ToPointF());
-            graphics.DrawLine(pose.VisualBodyColor, bodyWidth,
-                pose.Chest.ToPointF(), pose.Hips.ToPointF());
-            FillCircle(graphics, pose.Chest, 10.3, OutlineColor);
-            FillCircle(graphics, pose.Hips, 10.0, OutlineColor);
-            FillCircle(graphics, pose.Chest, 7.4 * pose.VisualBodyScale, pose.VisualBodyColor);
-            FillCircle(graphics, pose.Hips, 7.1 * pose.VisualHipsScale, Shade(pose.VisualHipsColor));
-        }
-
-        private void DrawAtlasBody(ISpriteCanvas graphics, SlugcatPose pose)
-        {
-            double bodyAngle = AimScreen(pose.Hips, pose.Chest);
-            double verticality = MathUtil.InverseLerp(0.3, 0.5, Math.Abs(pose.BodyUp.Y));
-            double bodyWidth = pose.VisualBodyScale + MathUtil.Lerp(-0.05, 0.05, pose.Breath) * verticality;
-
-            Vec2 bodyPosition = pose.Chest + new Vec2(0.0, -0.5 * pose.Breath * (1.0 - verticality));
-            DrawElement(graphics, pose.BodyElement, bodyPosition, bodyAngle, bodyWidth, pose.VisualBodyScaleY,
-                0.5, 0.7894737, pose.VisualBodyColor, SelectTorsoSide(pose));
-        }
-
-        private void DrawAtlasHips(ISpriteCanvas graphics, SlugcatPose pose)
-        {
-            double hipsWidth = pose.VisualHipsScale + 0.05 * pose.Breath;
-            Vec2 hipsPosition = (pose.Hips * 2.0 + pose.Chest) / 3.0;
-            Vec2 tailTarget = pose.Tail.Length > 0 ? pose.Tail[0] : pose.Hips + (pose.Hips - pose.Chest);
-            double hipsAngle = AimScreen(pose.Chest, tailTarget);
-            DrawElement(graphics, pose.HipsElement, hipsPosition, hipsAngle, hipsWidth, 1.0,
-                0.5, 0.5, pose.VisualHipsColor, SelectTorsoSide(pose));
-        }
-
-        private void DrawAtlasLegs(ISpriteCanvas graphics, SlugcatPose pose)
-        {
-            string legsName;
-            if (IsVisualWallClimb(pose))
-                legsName = "LegsAWall";
-            else if (pose.BodyMode == BodyModeIndex.Stand)
-                legsName = "LegsA" + PositiveModulo(pose.AnimationFrame, 7);
-            else if (pose.BodyMode == BodyModeIndex.Crawl)
-                legsName = "LegsACrawling" + PositiveModulo(pose.AnimationFrame / 2, 6);
-            else
-                legsName = "LegsAAir0";
-            double legsAngle = AimScreen(pose.LegsDirection, Vec2.Zero);
-            double legsScaleX = pose.BodyMode == BodyModeIndex.Stand || pose.BodyMode == BodyModeIndex.Crawl
-                ? pose.Facing
-                : 1.0;
-            DrawElement(graphics, legsName, pose.Legs, legsAngle, legsScaleX, 1.0,
-                0.5, 0.25, pose.VisualLegsColor,
-                legsScaleX < 0.0 ? DmsSpriteSide.Left : DmsSpriteSide.Right);
-        }
-
-        private void DrawAtlasArm(ISpriteCanvas graphics, SlugcatPose pose, int index, Color bodyColor)
-        {
-            Vec2 hand = pose.Hands[index];
-            Vec2 shoulder = ComputeArmShoulder(pose, index);
-            pose.ArmShoulders[index] = shoulder;
-            if (!pose.ArmVisible[index]) return;
-            int frame = MathUtil.Clamp((int)Math.Round(Vec2.Distance(hand, shoulder) / 2.0), 0, 12);
-            double angle = ComputeArmRotation(pose, index);
-            double scaleY = ComputeArmScaleY(pose, index);
-            DrawElement(graphics, "PlayerArm" + frame, hand, angle, 1.0, scaleY,
-                0.9, 0.5, bodyColor, index == 0 ? DmsSpriteSide.Left : DmsSpriteSide.Right);
-        }
-
-        private void DrawExtraGraphics(ISpriteCanvas graphics, SlugcatPose pose,
-            ExtraGraphicsLayer layer)
-        {
-            if (pose.ExtraParts == null) return;
-            for (int i = 0; i < pose.ExtraParts.Length; i++)
-            {
-                ExtraGraphicsPartPose part = pose.ExtraParts[i];
-                if (part == null || !part.Visible || part.Layer != layer) continue;
-                DrawElement(graphics, part.Element, part.SpritePosition, part.Rotation,
-                    part.ScaleX, part.ScaleY, part.AnchorX, part.AnchorY, part.Tint,
-                    part.ScaleX < 0.0 ? DmsSpriteSide.Left : DmsSpriteSide.Right);
-            }
-        }
-
-        private void DrawAtlasHeadPart(ISpriteCanvas graphics, SlugcatPose pose, Color bodyColor, bool faceOnly)
-        {
-            OriginalFaceState state = ResolveOriginalFaceState(pose);
-
-            if (!faceOnly)
-            {
-                DrawElement(graphics, state.HeadElement, state.HeadPosition,
-                    state.HeadRotation, state.HeadScaleX,
-                    1.0, 0.5, 0.5, bodyColor,
-                    state.HeadScaleX < 0.0 ? DmsSpriteSide.Left : DmsSpriteSide.Right);
-                return;
-            }
-
-            pose.HeadElement = state.HeadElement;
-            pose.HeadSpritePosition = state.HeadPosition;
-            pose.HeadRotation = state.HeadRotation;
-            pose.HeadScaleX = state.HeadScaleX;
-            pose.SelectedFaceElement = state.FaceElement;
-            pose.FacePosition = state.FacePosition;
-            pose.FaceRotation = state.FaceRotation;
-            pose.FaceScaleX = state.FaceScaleX;
-            pose.FaceSelectionReason = state.Reason;
-                DrawElement(graphics, state.FaceElement, state.FacePosition,
-                    state.FaceRotation, state.FaceScaleX, 1.0, 0.5, 0.5, pose.VisualEyeColor,
-                    state.FaceScaleX < 0.0 ? DmsSpriteSide.Left : DmsSpriteSide.Right);
-        }
-
-        private void DrawHead(ISpriteCanvas graphics, SlugcatPose pose, bool useAtlas, Color bodyColor)
-        {
-            double angle = SelectHeadAngle(pose);
-            if (useAtlas)
-            {
-                OriginalFaceState state = ResolveOriginalFaceState(pose);
-                DrawElement(graphics, state.HeadElement, state.HeadPosition,
-                    state.HeadRotation, state.HeadScaleX,
-                    1.0, 0.5, 0.5, bodyColor);
-                DrawElement(graphics, state.FaceElement, state.FacePosition,
-                    state.FaceRotation, state.FaceScaleX,
-                    1.0, 0.5, 0.5, pose.VisualEyeColor);
-                return;
-            }
-
-            Vec2 right = pose.BodyRight;
-            Vec2 up = pose.BodyUp;
-            PointF[] leftEar =
-            {
-                (pose.Head - right * 7.0 + up * 2.0).ToPointF(),
-                (pose.Head - right * 10.5 + up * 13.5).ToPointF(),
-                (pose.Head - right * 1.8 + up * 8.0).ToPointF()
-            };
-            PointF[] rightEar =
-            {
-                (pose.Head + right * 7.0 + up * 2.0).ToPointF(),
-                (pose.Head + right * 10.5 + up * 13.5).ToPointF(),
-                (pose.Head + right * 1.8 + up * 8.0).ToPointF()
-            };
-            graphics.FillPolygon(OutlineColor, leftEar);
-            graphics.FillPolygon(OutlineColor, rightEar);
-            FillCircle(graphics, pose.Head, 11.8, OutlineColor);
-            graphics.FillPolygon(bodyColor, leftEar);
-            graphics.FillPolygon(bodyColor, rightEar);
-            FillCircle(graphics, pose.Head, 8.9, bodyColor);
-
-            Vec2 eyeCenter = pose.Head + pose.LookDirection * 1.8 + up * 0.5;
-            FillCircle(graphics, eyeCenter - right * 3.2, 1.15, pose.VisualEyeColor);
-            FillCircle(graphics, eyeCenter + right * 3.2, 1.15, pose.VisualEyeColor);
         }
 
         // Pose math now lives in SlugcatCore (SlugcatSpriteMath); these forward
@@ -1224,15 +1039,6 @@ namespace RainWorldDesktopPet.Graphics
                 (float)(radius * 2.0), (float)(radius * 2.0));
         }
 
-        private static DmsSpriteSide SelectTorsoSide(SlugcatPose pose)
-        {
-            if (pose.BodyMode == BodyModeIndex.Stand && pose.InputX != 0)
-                return pose.InputX < 0 ? DmsSpriteSide.Left : DmsSpriteSide.Right;
-            double axis = pose.Chest.X - pose.Hips.X;
-            if (Math.Abs(axis) > 0.5) return axis < 0.0 ? DmsSpriteSide.Left : DmsSpriteSide.Right;
-            return pose.Facing < 0.0 ? DmsSpriteSide.Left : DmsSpriteSide.Right;
-        }
-
         private ImageAttributes GetTintAttributes(Color tint)
         {
             ImageAttributes attributes;
@@ -1266,14 +1072,6 @@ namespace RainWorldDesktopPet.Graphics
             ImageAttributes attributes = new ImageAttributes();
             attributes.SetColorMatrix(matrix, ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
             return attributes;
-        }
-
-        private static Color Shade(Color color)
-        {
-            return Color.FromArgb(color.A,
-                MathUtil.Clamp((int)Math.Round(color.R * 0.9), 0, 255),
-                MathUtil.Clamp((int)Math.Round(color.G * 0.93), 0, 255),
-                MathUtil.Clamp((int)Math.Round(color.B * 0.96), 0, 255));
         }
 
         private static double AimScreen(Vec2 from, Vec2 to)

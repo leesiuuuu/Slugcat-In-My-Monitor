@@ -34,7 +34,7 @@ namespace RainWorldDesktopPet.RainWorld
         // matching the original provider (base atlas first, More Slugcats second).
         public static readonly string[] AtlasNames = { "rainWorld", "rainworldmsc" };
 
-        private const string Magic = "SIMMATL1";
+        private const string Magic = SimmAtlasFile.Magic;
         private const string FileExtension = ".simmatlas";
         private const string ResourcePrefix = "Ingested.";
 
@@ -173,41 +173,26 @@ namespace RainWorldDesktopPet.RainWorld
 
         internal static RainWorldAtlas Read(Stream input, string sourceName)
         {
-            using (BinaryReader reader = new BinaryReader(input, Encoding.UTF8, true))
+            // The format parser is shared with the browser host (SlugcatCore).
+            SimmAtlasFile file = SimmAtlasFile.ReadHeader(input, sourceName);
+            byte[] png = new byte[file.PngLength];
+            int read = 0;
+            while (read < png.Length)
             {
-                string magic = new string(reader.ReadChars(Magic.Length));
-                if (magic != Magic)
-                    throw new InvalidDataException("Not an ingested atlas: " + sourceName);
-                string name = reader.ReadString();
-
-                int count = reader.ReadInt32();
-                Dictionary<string, AtlasElement> elements =
-                    new Dictionary<string, AtlasElement>(count * 2, StringComparer.OrdinalIgnoreCase);
-                for (int i = 0; i < count; i++)
-                {
-                    AtlasElement element = new AtlasElement();
-                    element.Name = reader.ReadString();
-                    element.Frame = ReadRectangle(reader);
-                    element.SpriteSource = ReadRectangle(reader);
-                    element.SourceSize = new Size(reader.ReadInt32(), reader.ReadInt32());
-                    elements[element.Name] = element;
-                    // Same alias rule as RainWorldAtlasLoader.ParseElements.
-                    if (element.Name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
-                        elements[element.Name.Substring(0, element.Name.Length - 4)] = element;
-                }
-
-                byte[] png = reader.ReadBytes(reader.ReadInt32());
-                Bitmap image;
-                using (MemoryStream pngStream = new MemoryStream(png, false))
-                using (Bitmap decoded = new Bitmap(pngStream))
-                {
-                    // GDI+ keeps the stream alive behind a Bitmap made from it, so
-                    // detach by copying the pixels into a new bitmap.
-                    image = CopyPixels(decoded);
-                }
-                // "#name" suffix matches the Unity path's "resources.assets#name".
-                return new RainWorldAtlas("ingested#" + name, image, elements);
+                int chunk = input.Read(png, read, png.Length - read);
+                if (chunk <= 0) throw new EndOfStreamException("Ingested atlas PNG is truncated: " + sourceName);
+                read += chunk;
             }
+            Bitmap image;
+            using (MemoryStream pngStream = new MemoryStream(png, false))
+            using (Bitmap decoded = new Bitmap(pngStream))
+            {
+                // GDI+ keeps the stream alive behind a Bitmap made from it, so
+                // detach by copying the pixels into a new bitmap.
+                image = CopyPixels(decoded);
+            }
+            // "#name" suffix matches the Unity path's "resources.assets#name".
+            return new RainWorldAtlas("ingested#" + file.Name, image, file.BuildElementMap());
         }
 
         // Raw byte copy. new Bitmap(Image) would redraw through GDI+, which
@@ -240,11 +225,6 @@ namespace RainWorldDesktopPet.RainWorld
             }
             finally { source.UnlockBits(from); }
             return copy;
-        }
-
-        private static Rectangle ReadRectangle(BinaryReader reader)
-        {
-            return new Rectangle(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
         }
 
         private static bool ResourceExists(string atlasName)

@@ -9,13 +9,6 @@ using RainWorldDesktopPet.RainWorld;
 
 namespace RainWorldDesktopPet.Workshop
 {
-    public enum DmsSpriteSide
-    {
-        None,
-        Left,
-        Right
-    }
-
     public sealed class DmsTailDefaults
     {
         public float Length;
