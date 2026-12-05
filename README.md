@@ -140,8 +140,7 @@ Left-click the tray icon to open Settings. The window provides one place to:
 - open the experimental skin editor or refresh Workshop data;
 - pause every Slugcat or enable the debug overlay;
 - mute audio and set master volume from 0% to 200%;
-- retry rendering after a graphics failure;
-- switch between Korean and English UI (restart required after changing language).
+- retry rendering after a graphics failure.
 
 Audio starts muted on a new installation and remembers the last mute and volume settings.
 
@@ -234,7 +233,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow. Further implementation 
 - [Architecture](docs/Architecture.md)
 - [Behavior compatibility and source boundary](docs/BehaviorCompatibility.md)
 - [Workshop and DMS compatibility](docs/WorkshopCompatibility.md)
-- [Food update report (Korean)](docs/FoodUpdateReport.ko.md)
 
 ## Assets, license, and trademarks
 

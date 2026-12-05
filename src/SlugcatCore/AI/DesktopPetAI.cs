@@ -328,7 +328,7 @@ namespace RainWorldDesktopPet.AI
             personalityBravery = personalityRandom.NextDouble();
             personalityDominance = personalityRandom.NextDouble();
 
-            // ±16% 정도의 개체차. 생성 시 한 번만 결정되며 수명 동안 유지한다.
+            // About ±16% individual variation. Rolled once at creation and kept for life.
             modifierActivity = 0.84 + personalityRandom.NextDouble() * 0.32;
             modifierCuriosity = 0.84 + personalityRandom.NextDouble() * 0.32;
             modifierPlayfulness = 0.84 + personalityRandom.NextDouble() * 0.32;
@@ -1938,8 +1938,8 @@ namespace RainWorldDesktopPet.AI
 
         private int TravelCommitmentTicks()
         {
-            // 약 1~7초 정도 한 방향을 고집한다. 실제 지속시간은
-            // 방향 지속성 + 약간의 개체별 랜덤으로 계속 달라진다.
+            // Sticks to one direction for roughly 1-7 seconds. The actual duration
+            // keeps varying with direction persistence plus some per-pet randomness.
             int minimum = 40 + (int)Math.Round(traitDirectionPersistence * 55.0);
             int extra = 35 + (int)Math.Round(traitDirectionPersistence * 170.0);
             return minimum + random.Next(0, extra + 1);
@@ -1956,8 +1956,8 @@ namespace RainWorldDesktopPet.AI
 
             if (directionCommitmentTicks > 0) return;
 
-            // 산만하거나 긴장한 개체는 약간 더 자주 방향을 바꾸지만,
-            // 50:50 즉시 반전은 하지 않는다.
+            // Distracted or nervous pets change direction a little more often,
+            // but never flip instantly on a 50:50 coin toss.
             double reverseChance = 0.035 + traitImpulsiveness * 0.16 +
                 restlessness * 0.12 + playfulness * 0.06 -
                 traitDirectionPersistence * 0.10;

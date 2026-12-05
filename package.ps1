@@ -49,7 +49,6 @@ $releaseFiles = @(
 )
 $repositoryFiles = @(
     'README.md',
-    'README.ko.md',
     'LICENSE'
 )
 

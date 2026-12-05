@@ -1,9 +1,5 @@
 # Behavior compatibility and source boundary
 
-<p align="center">
-  <strong>English</strong> | <a href="BehaviorCompatibility.ko.md">한국어</a>
-</p>
-
 SlugcatInMyMonitor aims to reproduce the *observable behavior* of Rain World's
 Slugcats in a standalone Windows desktop environment without shipping the game,
 its binaries, or its assets.

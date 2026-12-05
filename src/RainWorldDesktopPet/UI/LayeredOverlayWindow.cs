@@ -173,7 +173,6 @@ namespace RainWorldDesktopPet.UI
             SlugcatId startSlugcat, string startDmsSkinId, bool overrideSavedCharacter,
             SlugcatSessionStore sessionStore)
         {
-            TrayMenuLocalization.Install();
             this.sessionStore = sessionStore;
             this.overrideSavedCharacter = overrideSavedCharacter;
             this.installation = installation;
@@ -206,9 +205,9 @@ namespace RainWorldDesktopPet.UI
             renderTimer.Tick += RenderTimerTick;
 
             ContextMenuStrip menu = new ContextMenuStrip();
-            ToolStripMenuItem settingsItem = new ToolStripMenuItem(T("설정 열기", "Open Settings"));
+            ToolStripMenuItem settingsItem = new ToolStripMenuItem("Open Settings");
             settingsItem.Click += OpenSettings;
-            debugItem = new ToolStripMenuItem(T("디버그 오버레이", "Debug Overlay"));
+            debugItem = new ToolStripMenuItem("Debug Overlay");
             debugItem.CheckOnClick = true;
             debugItem.Checked = startDebug;
             debugItem.CheckedChanged += delegate
@@ -218,7 +217,7 @@ namespace RainWorldDesktopPet.UI
                 if (compositionHost != null) compositionHost.ResetSurfaces();
                 RefreshSettingsWindow();
             };
-            pauseItem = new ToolStripMenuItem(T("모든 슬러그캣 일시 정지", "Pause All Slugcats"));
+            pauseItem = new ToolStripMenuItem("Pause All Slugcats");
             pauseItem.CheckOnClick = true;
             pauseItem.CheckedChanged += delegate
             {
@@ -226,7 +225,7 @@ namespace RainWorldDesktopPet.UI
                     gameLoops[i].Paused = pauseItem.Checked;
                 RefreshSettingsWindow();
             };
-            muteItem = new ToolStripMenuItem(T("사운드 음소거", "Mute Audio"));
+            muteItem = new ToolStripMenuItem("Mute Audio");
             muteItem.CheckOnClick = true;
             muteItem.Checked = audioEngine.Muted;
             muteItem.CheckedChanged += delegate
@@ -235,39 +234,39 @@ namespace RainWorldDesktopPet.UI
                 AudioMuteSettings.Set(muteItem.Checked);
                 RefreshSettingsWindow();
             };
-            retryRenderItem = new ToolStripMenuItem(T("렌더링 재시도", "Retry Rendering"));
+            retryRenderItem = new ToolStripMenuItem("Retry Rendering");
             retryRenderItem.Enabled = false;
             retryRenderItem.Click += RetryRendering;
-            skinEditorItem = new ToolStripMenuItem(T("스킨 편집기 (실험적)", "Skin Editor (Experimental)"));
+            skinEditorItem = new ToolStripMenuItem("Skin Editor (Experimental)");
             skinEditorItem.Click += ToggleSkinEditor;
-            ToolStripMenuItem exitItem = new ToolStripMenuItem(T("종료", "Exit"));
+            ToolStripMenuItem exitItem = new ToolStripMenuItem("Exit");
             exitItem.Click += delegate { Close(); };
-            slugcatMenu = new ToolStripMenuItem(T("캐릭터와 능력", "Character and Ability"));
+            slugcatMenu = new ToolStripMenuItem("Character");
             RebuildSlugcatSelectionMenu();
-            refreshWorkshopItem = new ToolStripMenuItem(T("Workshop 모드 새로 고침", "Refresh Workshop Mods"));
+            refreshWorkshopItem = new ToolStripMenuItem("Refresh Workshop Mods");
             refreshWorkshopItem.Click += RefreshWorkshopItemClick;
-            activeSlugcatsMenu = new ToolStripMenuItem(T("슬러그캣", "Slugcats"));
-            spawnItem = new ToolStripMenuItem(T("슬러그캣 추가", "Add Slugcat"));
+            activeSlugcatsMenu = new ToolStripMenuItem("Slugcats");
+            spawnItem = new ToolStripMenuItem("Add Slugcat");
             spawnItem.Click += SpawnSlugcat;
-            ToolStripMenuItem nextItem = new ToolStripMenuItem(T("다음 슬러그캣 선택", "Select Next Slugcat"));
+            ToolStripMenuItem nextItem = new ToolStripMenuItem("Select Next Slugcat");
             nextItem.Click += SelectNextSlugcat;
-            removeItem = new ToolStripMenuItem(T("선택한 슬러그캣 삭제", "Remove Selected Slugcat"));
+            removeItem = new ToolStripMenuItem("Remove Selected Slugcat");
             removeItem.Click += RemoveSelectedSlugcat;
             activeSlugcatsMenu.DropDownItems.Add(spawnItem);
             activeSlugcatsMenu.DropDownItems.Add(nextItem);
             activeSlugcatsMenu.DropDownItems.Add(removeItem);
             activeSlugcatsMenu.DropDownItems.Add(new ToolStripSeparator());
-            foodMenu = new ToolStripMenuItem(T("먹이 주기", "Feed"));
+            foodMenu = new ToolStripMenuItem("Feed");
             feedDangleFruitItem = new ToolStripMenuItem(
-                T("푸른 열매 주기", "Give Blue Fruit"));
+                "Give Blue Fruit");
             feedDangleFruitItem.Click += FeedDangleFruit;
             feedEggBugEggItem = new ToolStripMenuItem(
-                T("알벌레 알 주기", "Give Eggbug Egg"));
+                "Give Eggbug Egg");
             feedEggBugEggItem.Click += FeedEggBugEgg;
             fullnessStatusItem = new ToolStripMenuItem(
-                T("슬러그캣 포만감", "Slugcat Fullness"));
+                "Slugcat Fullness");
             clearFoodsItem = new ToolStripMenuItem(
-                T("먹이 치우기", "Clear Food"));
+                "Clear Food");
             clearFoodsItem.Click += ClearSelectedFoods;
             foodMenu.DropDownItems.Add(feedDangleFruitItem);
             foodMenu.DropDownItems.Add(feedEggBugEggItem);
@@ -355,7 +354,7 @@ namespace RainWorldDesktopPet.UI
             {
                 string reason;
                 if (!gameLoop.SetDmsSkin(startDmsSkinId, out reason))
-                    trayIcon.ShowBalloonTip(5000, T("DMS 스킨을 사용할 수 없음", "DMS Skin Unavailable"), reason, ToolTipIcon.Warning);
+                    trayIcon.ShowBalloonTip(5000, "DMS Skin Unavailable", reason, ToolTipIcon.Warning);
             }
             sessionReady = true;
             RefreshSlugcatSelectionMenu();
@@ -402,12 +401,10 @@ namespace RainWorldDesktopPet.UI
             {
                 foreach (string warning in warnings)
                     Program.LogException(new InvalidOperationException(warning));
-                trayIcon.ShowBalloonTip(5000, T("슬러그캣 복원 알림", "Slugcat Restore Notice"),
+                trayIcon.ShowBalloonTip(5000, "Slugcat Restore Notice",
                     sessionSaveEnabled
-                        ? T("저장 데이터 또는 스킨 복원 중 문제가 발생했습니다. 자세한 내용은 errors.log를 확인하세요.",
-                            "Saved data or skins had restoration issues. See errors.log for details.")
-                        : T("더 최신 형식의 저장 파일을 보호하기 위해 자동 저장을 중단했습니다.",
-                            "Automatic saving is disabled to protect a newer session format."),
+                        ? "Saved data or skins had restoration issues. See errors.log for details."
+                        : "Automatic saving is disabled to protect a newer session format.",
                     ToolTipIcon.Warning);
             }
         }
@@ -431,7 +428,7 @@ namespace RainWorldDesktopPet.UI
             {
                 Program.LogException(exception);
                 if (!sessionSaveErrorShown)
-                    trayIcon.ShowBalloonTip(5000, T("슬러그캣 저장 실패", "Unable to Save Slugcats"),
+                    trayIcon.ShowBalloonTip(5000, "Unable to Save Slugcats",
                         exception.Message, ToolTipIcon.Warning);
                 sessionSaveErrorShown = true;
             }
@@ -652,9 +649,8 @@ namespace RainWorldDesktopPet.UI
                 retryRenderItem.Enabled = true;
                 RefreshSettingsWindow();
                 trayIcon.ShowBalloonTip(5000,
-                    T("슬러그캣 렌더링 일시 정지", "Slugcat Rendering Paused"),
-                    exception.Message + T(" 트레이 메뉴에서 렌더링 재시도를 선택하세요.",
-                        " Use Retry Rendering from the tray menu."), ToolTipIcon.Error);
+                    "Slugcat Rendering Paused",
+                    exception.Message + " Use Retry Rendering from the tray menu.", ToolTipIcon.Error);
             }
             finally
             {
@@ -681,7 +677,7 @@ namespace RainWorldDesktopPet.UI
                 Program.LogException(exception);
                 retryRenderItem.Enabled = true;
                 RefreshSettingsWindow();
-                trayIcon.ShowBalloonTip(5000, T("슬러그캣 렌더링 재시도 실패", "Slugcat Rendering Retry Failed"),
+                trayIcon.ShowBalloonTip(5000, "Slugcat Rendering Retry Failed",
                     exception.Message, ToolTipIcon.Error);
             }
         }
@@ -1062,7 +1058,7 @@ namespace RainWorldDesktopPet.UI
                 installed.Dispose();
                 Program.LogException(exception);
                 trayIcon.ShowBalloonTip(5000,
-                    T("Inv 시크릿 입력을 감지할 수 없음", "Inv Secret Input Unavailable"),
+                    "Inv Secret Input Unavailable",
                     exception.Message, ToolTipIcon.Warning);
             }
         }
@@ -1093,10 +1089,9 @@ namespace RainWorldDesktopPet.UI
             {
                 trayIcon.ShowBalloonTip(5000,
                     enable
-                        ? T("Inv 해제 저장 실패", "Unable to Save Inv Unlock")
-                        : T("Inv 비활성화 저장 실패", "Unable to Save Inv Deactivation"),
-                    reason ?? T("Inv 상태를 저장하지 못했습니다.",
-                        "The Inv state could not be saved."), ToolTipIcon.Error);
+                        ? "Unable to Save Inv Unlock"
+                        : "Unable to Save Inv Deactivation",
+                    reason ?? "The Inv state could not be saved.", ToolTipIcon.Error);
                 return;
             }
 
@@ -1116,13 +1111,11 @@ namespace RainWorldDesktopPet.UI
             SaveSession();
             trayIcon.ShowBalloonTip(5000,
                 enable
-                    ? T("시크릿 캐릭터 해제", "Secret Character Unlocked")
-                    : T("시크릿 캐릭터 비활성화", "Secret Character Deactivated"),
+                    ? "Secret Character Unlocked"
+                    : "Secret Character Deactivated",
                 enable
-                    ? T("Inv(인브)가 캐릭터 선택란에 추가되었습니다.",
-                        "Inv is now available in the character selector.")
-                    : T("Inv(인브)가 캐릭터 선택란에서 숨겨졌습니다.",
-                        "Inv is now hidden from the character selector."),
+                    ? "Inv is now available in the character selector."
+                    : "Inv is now hidden from the character selector.",
                 ToolTipIcon.Info);
         }
 
@@ -1526,9 +1519,8 @@ namespace RainWorldDesktopPet.UI
         {
             if (gameLoops.Count >= MaximumSlugcats)
             {
-                trayIcon.ShowBalloonTip(3000, T("슬러그캣 수 제한", "Slugcat Limit"),
-                    T("슬러그캣은 최대 " + MaximumSlugcats + "마리까지 실행할 수 있습니다.",
-                        "Up to " + MaximumSlugcats + " Slugcats can be active."), ToolTipIcon.Info);
+                trayIcon.ShowBalloonTip(3000, "Slugcat Limit",
+                    ("Up to " + MaximumSlugcats + " Slugcats can be active."), ToolTipIcon.Info);
                 return;
             }
             try
@@ -1538,7 +1530,7 @@ namespace RainWorldDesktopPet.UI
             catch (Exception exception)
             {
                 Program.LogException(exception);
-                trayIcon.ShowBalloonTip(4000, T("슬러그캣 추가 실패", "Failed to Add Slugcat"),
+                trayIcon.ShowBalloonTip(4000, "Failed to Add Slugcat",
                     exception.Message, ToolTipIcon.Error);
             }
         }
@@ -1553,7 +1545,7 @@ namespace RainWorldDesktopPet.UI
         private void RefreshFoodMenu(object sender, EventArgs e)
         {
             int activeFoods = CountActiveFoods();
-            foodMenu.Text = T("먹이 주기", "Feed");
+            foodMenu.Text = "Feed";
             feedDangleFruitItem.Enabled = gameLoop != null &&
                 activeFoods < MaximumFoods &&
                 gameLoop.Foods.Foods.Count < DesktopFoodManager.MaximumActiveFoods;
@@ -1567,9 +1559,9 @@ namespace RainWorldDesktopPet.UI
             {
                 GameLoop loop = gameLoops[i];
                 ToolStripMenuItem statusItem = new ToolStripMenuItem(
-                    T("슬러그캣 ", "Slugcat ") + (i + 1) + " · " +
+                    "Slugcat " + (i + 1) + " · " +
                     SlugcatProfiles.SelectionLabel(loop.SelectedSlugcat.Id) + " · " +
-                    T("포만감 ", "Fullness ") +
+                    "Fullness " +
                     loop.Foods.Fullness.ToString("0.0") + "/" +
                     DesktopFoodManager.MaximumFullness.ToString("0.0"));
                 statusItem.Enabled = false;
@@ -1599,19 +1591,16 @@ namespace RainWorldDesktopPet.UI
             if (!spawned)
             {
                 trayIcon.ShowBalloonTip(2500,
-                    T("먹이를 더 놓을 수 없습니다", "Food Limit Reached"),
-                    T("화면에는 총 " + MaximumFoods + "개, 슬러그캣 한 마리에는 " +
-                        DesktopFoodManager.MaximumActiveFoods + "개까지 놓을 수 있습니다.",
-                        "The desktop supports " + MaximumFoods + " foods total and " +
+                    "Food Limit Reached",
+                    ("The desktop supports " + MaximumFoods + " foods total and " +
                         DesktopFoodManager.MaximumActiveFoods + " per Slugcat."),
                     ToolTipIcon.Info);
                 return;
             }
             if (!gameLoop.Foods.LastSpawnAccepted)
                 trayIcon.ShowBalloonTip(1800,
-                    T("지금은 먹고 싶지 않은가 봅니다", "Not Hungry Right Now"),
-                    T("먹이는 그대로 남지만, 포만감과 기분에 따라 이번에는 먹지 않습니다.",
-                        "The food remains, but fullness and appetite made this offer uninteresting."),
+                    "Not Hungry Right Now",
+                    "The food remains, but fullness and appetite made this offer uninteresting.",
                     ToolTipIcon.None);
             PublishMouseHitSnapshot();
         }
@@ -1692,7 +1681,7 @@ namespace RainWorldDesktopPet.UI
             {
                 GameLoop loop = gameLoops[i];
                 ToolStripMenuItem item = new ToolStripMenuItem(
-                    T("슬러그캣 ", "Slugcat ") + (i + 1) + " · " +
+                    "Slugcat " + (i + 1) + " · " +
                     SlugcatProfiles.SelectionLabel(loop.SelectedSlugcat.Id));
                 item.Tag = loop;
                 item.Checked = ReferenceEquals(loop, gameLoop);
@@ -1703,11 +1692,10 @@ namespace RainWorldDesktopPet.UI
                 };
                 activeSlugcatsMenu.DropDownItems.Add(item);
             }
-            activeSlugcatsMenu.Text = T("슬러그캣", "Slugcats") + " (" + gameLoops.Count + ")";
+            activeSlugcatsMenu.Text = "Slugcats" + " (" + gameLoops.Count + ")";
             spawnItem.Enabled = gameLoops.Count < MaximumSlugcats;
             removeItem.Enabled = gameLoops.Count > 1;
-            trayIcon.Text = T("SlugcatInMyMonitor · 실행 중: " + gameLoops.Count + "마리",
-                "SlugcatInMyMonitor · Active: " + gameLoops.Count);
+            trayIcon.Text = ("SlugcatInMyMonitor · Active: " + gameLoops.Count);
             RefreshSettingsWindow();
         }
 
@@ -1757,7 +1745,7 @@ namespace RainWorldDesktopPet.UI
             {
                 skinEditor = null;
                 Program.LogException(exception);
-                trayIcon.ShowBalloonTip(5000, T("스킨 편집기 실행 실패", "Skin Editor Failed"),
+                trayIcon.ShowBalloonTip(5000, "Skin Editor Failed",
                     exception.Message, ToolTipIcon.Error);
             }
         }
@@ -1802,7 +1790,7 @@ namespace RainWorldDesktopPet.UI
                 for (int i = 0; i < gameLoops.Count; i++)
                 {
                     GameLoop loop = gameLoops[i];
-                    names[i] = T("슬러그캣 ", "Slugcat ") + (i + 1) + " · " +
+                    names[i] = "Slugcat " + (i + 1) + " · " +
                         SlugcatProfiles.SelectionLabel(loop.SelectedSlugcat.Id);
                 }
                 return names;
@@ -1906,16 +1894,12 @@ namespace RainWorldDesktopPet.UI
             SaveSession();
         }
 
-        internal void SettingsSetLanguage(UiLanguage language)
-        { UiLocalization.SetLanguage(language); }
-
         internal string SettingsRefreshWorkshop()
         {
             RefreshAllWorkshopIntegrations();
             return gameLoop == null
-                ? T("선택한 슬러그캣이 없습니다.", "No Slugcat is selected.")
-                : T("Dress My Slugcat 스프라이트 시트 " + gameLoop.DmsSkins.Count + "개를 찾았습니다.",
-                    gameLoop.DmsSkins.Count + " Dress My Slugcat spritesheets found.");
+                ? "No Slugcat is selected."
+                : (gameLoop.DmsSkins.Count + " Dress My Slugcat spritesheets found.");
         }
 
         internal void SettingsOpenAppearanceEditor()
@@ -1937,13 +1921,13 @@ namespace RainWorldDesktopPet.UI
             try
             {
                 string status = SettingsRefreshWorkshop();
-                trayIcon.ShowBalloonTip(2500, T("Workshop 새로 고침 완료", "Workshop Refreshed"),
+                trayIcon.ShowBalloonTip(2500, "Workshop Refreshed",
                     status, ToolTipIcon.Info);
             }
             catch (Exception exception)
             {
                 Program.LogException(exception);
-                trayIcon.ShowBalloonTip(5000, T("Workshop 새로 고침 실패", "Workshop Refresh Failed"), exception.Message,
+                trayIcon.ShowBalloonTip(5000, "Workshop Refresh Failed", exception.Message,
                     ToolTipIcon.Warning);
             }
         }
@@ -1962,8 +1946,5 @@ namespace RainWorldDesktopPet.UI
             int y = (short)((packed >> 16) & 0xffff);
             return new Vec2(x, y);
         }
-
-        private static string T(string korean, string english)
-        { return UiLocalization.Text(korean, english); }
     }
 }

@@ -89,7 +89,6 @@
     <Compile Include="Core\GameLoop.cs" />
     <Compile Include="Core\InvUnlockSettings.cs" />
     <Compile Include="Core\SlugcatSessionStore.cs" />
-    <Compile Include="Core\TrayMenuLocalization.cs" />
     <Compile Include="Desktop\MonitorManager.cs" />
     <Compile Include="Desktop\LowLevelMouseInputHook.cs" />
     <Compile Include="Desktop\SecretWordInputHook.cs" />
