@@ -40,7 +40,9 @@ namespace RainWorldDesktopPet
                 string explicitPath = ReadOption(args, "--rain-world");
                 RainWorldLocator locator = new RainWorldLocator();
                 RainWorldInstallation installation = locator.Locate(explicitPath);
-                if (installation == null)
+                // With ingested atlases compiled in, the pet can run without the
+                // game; only sound and Workshop mods (DMS, Push To Meow) need it.
+                if (installation == null && !IngestedAtlasStore.IsAvailable)
                 {
                     installation = AskForInstallation(locator);
                     if (installation == null) return;

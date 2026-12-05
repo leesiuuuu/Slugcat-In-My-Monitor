@@ -40,7 +40,8 @@ namespace RainWorldDesktopPet.Workshop
 
         public WorkshopCatalog(RainWorldInstallation installation, WorkshopLog log)
         {
-            if (installation == null) throw new ArgumentNullException("installation");
+            // installation may be null when running from ingested atlases only;
+            // then only Steam Workshop folders are scanned.
             this.installation = installation;
             this.log = log ?? new WorkshopLog(false);
             Mods = new List<RainWorldMod>();
@@ -85,10 +86,10 @@ namespace RainWorldDesktopPet.Workshop
                 AddModsBelow(found, root, true, active, loadOrder);
             }
 
-            string localMods = Path.Combine(installation.RootPath, "mods");
-            if (Directory.Exists(localMods)) AddModsBelow(found, localMods, false, active, loadOrder);
-            string mergedMods = Path.Combine(installation.RootPath, "mergedmods");
-            if (Directory.Exists(mergedMods)) AddModsBelow(found, mergedMods, false, active, loadOrder);
+            foreach (string localRoot in LocalModRoots())
+            {
+                if (Directory.Exists(localRoot)) AddModsBelow(found, localRoot, false, active, loadOrder);
+            }
 
             Mods = found.GroupBy(mod => mod.RootPath, StringComparer.OrdinalIgnoreCase)
                 .Select(group => group.First()).ToList();
@@ -226,6 +227,16 @@ namespace RainWorldDesktopPet.Workshop
             }
         }
 
+        private IEnumerable<string> LocalModRoots()
+        {
+            if (installation == null) return new string[0];
+            return new[]
+            {
+                Path.Combine(installation.RootPath, "mods"),
+                Path.Combine(installation.RootPath, "mergedmods")
+            };
+        }
+
         private List<string> FindWorkshopContentRoots()
         {
             List<string> result = new List<string>();
@@ -234,6 +245,7 @@ namespace RainWorldDesktopPet.Workshop
                 AddUniqueExisting(result, Path.Combine(library, "steamapps", "workshop", "content", RainWorldAppId));
             }
 
+            if (installation == null) return result;
             DirectoryInfo common = Directory.GetParent(installation.RootPath);
             if (common != null && common.Parent != null && common.Name.Equals("common",
                 StringComparison.OrdinalIgnoreCase))
@@ -367,11 +379,7 @@ namespace RainWorldDesktopPet.Workshop
 
         private void StartWatchers()
         {
-            foreach (string root in WorkshopRoots.Concat(new[]
-            {
-                Path.Combine(installation.RootPath, "mods"),
-                Path.Combine(installation.RootPath, "mergedmods")
-            }))
+            foreach (string root in WorkshopRoots.Concat(LocalModRoots()))
             {
                 if (!Directory.Exists(root)) continue;
                 try

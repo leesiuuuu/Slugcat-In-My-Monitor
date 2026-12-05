@@ -143,6 +143,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="RainWorld\AtlasElement.cs" />
+    <Compile Include="RainWorld\IngestedAtlasStore.cs" />
     <Compile Include="RainWorld\DxtDecoder.cs" />
     <Compile Include="RainWorld\DmsSpriteCatalog.cs" />
     <Compile Include="RainWorld\EmbeddedUnityAtlasProvider.cs" />
@@ -161,8 +162,15 @@
     <Compile Include="Workshop\WorkshopLog.cs" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Atlases produced by tools\ingest-atlases.ps1. If the folder is empty the
+         app falls back to reading them from the Rain World install. -->
+    <EmbeddedResource Include="..\..\assets\ingested\*.simmatlas">
+      <LogicalName>Ingested.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
     <None Include="App.config" />
-    <None Include="..\..\THIRD-PARTY-NOTICES.md">
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Condition="Exists('..\..\THIRD-PARTY-NOTICES.md')">
       <Link>THIRD-PARTY-NOTICES.md</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

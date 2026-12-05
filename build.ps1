@@ -22,10 +22,6 @@ if (-not (Test-Path -LiteralPath $msbuild)) {
 if (-not $SkipNative -and -not (Test-Path -LiteralPath $vswhere)) {
     throw 'Visual Studio C++ build tools were not found.'
 }
-if (-not (Test-Path -LiteralPath $fmod5SharpLicense -PathType Leaf)) {
-    throw "Fmod5Sharp license file was not found: $fmod5SharpLicense"
-}
-
 if (-not (Test-Path -LiteralPath $referenceAssembly)) {
     $downloadRoot = Join-Path $repoRoot '.tools'
     $packagePath = Join-Path $downloadRoot 'net48-reference.zip'
@@ -82,9 +78,11 @@ if (-not $SkipNative) {
 & $msbuild (Join-Path $repoRoot 'RainWorldDesktopPet.sln') /t:Build /p:Configuration=$Configuration /m:1 /nologo
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$licenseOutputDirectory = Join-Path $repoRoot "artifacts\$Configuration\licenses"
-New-Item -ItemType Directory -Force -Path $licenseOutputDirectory | Out-Null
-Copy-Item -LiteralPath $fmod5SharpLicense -Destination (Join-Path $licenseOutputDirectory 'Fmod5Sharp-LICENSE.txt') -Force
+if (Test-Path -LiteralPath $fmod5SharpLicense -PathType Leaf) {
+    $licenseOutputDirectory = Join-Path $repoRoot "artifacts\$Configuration\licenses"
+    New-Item -ItemType Directory -Force -Path $licenseOutputDirectory | Out-Null
+    Copy-Item -LiteralPath $fmod5SharpLicense -Destination (Join-Path $licenseOutputDirectory 'Fmod5Sharp-LICENSE.txt') -Force
+}
 
 if (-not $SkipTests) {
     & (Join-Path $repoRoot "artifacts\$Configuration\RainWorldDesktopPet.Tests.exe")

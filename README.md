@@ -1,10 +1,6 @@
 # SlugcatInMyMonitor
 
 <p align="center">
-  <strong>English</strong> | <a href="README.ko.md">한국어</a>
-</p>
-
-<p align="center">
   <img src="docs/media/readme/example-preview.gif" alt="Several Slugcats roaming across the Windows desktop" width="100%">
 </p>
 
@@ -47,22 +43,22 @@ uses the required files from the local installation in read-only form.
 Right-click a Slugcat to open the command wheel. The selected Slugcat pauses while the
 wheel is waiting for a choice. Move the pointer over a segment and left-click its icon.
 
-| Icon | Command | Behavior |
-| --- | --- | --- |
-| Pause bars | **Stop** | Stops locomotion at the current position. Blinking, looking around, facial motion, idle posture, and available meows continue. |
-| Play triangle | **Move** | Returns to the normal autonomous AI. |
+| Icon                 | Command       | Behavior                                                                                                                                     |
+| -------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pause bars           | **Stop**      | Stops locomotion at the current position. Blinking, looking around, facial motion, idle posture, and available meows continue.               |
+| Play triangle        | **Move**      | Returns to the normal autonomous AI.                                                                                                         |
 | Arrow toward pointer | **Follow Me** | Tries to reach the mouse using walking and variable-height jumps, while occasionally pausing, crouching, glancing, or taking a short detour. |
 
 Other controls:
 
-| Input | Action |
-| --- | --- |
-| Left-drag a Slugcat | Pick it up; release with mouse momentum to place or throw it. |
-| Right-click a Slugcat | Open its command wheel. |
-| Left-click the tray icon | Open Settings. |
-| Right-click the tray icon | Open quick actions, character selection, feeding, and exit controls. |
-| Choose food, then left-click the desktop | Place the selected food. |
-| Left-drag placed food | Move or toss the food. |
+| Input                                    | Action                                                               |
+| ---------------------------------------- | -------------------------------------------------------------------- |
+| Left-drag a Slugcat                      | Pick it up; release with mouse momentum to place or throw it.        |
+| Right-click a Slugcat                    | Open its command wheel.                                              |
+| Left-click the tray icon                 | Open Settings.                                                       |
+| Right-click the tray icon                | Open quick actions, character selection, feeding, and exit controls. |
+| Choose food, then left-click the desktop | Place the selected food.                                             |
+| Left-drag placed food                    | Move or toss the food.                                               |
 
 No global keyboard shortcut is registered. Empty overlay pixels remain click-through, so
 normal desktop and application interaction continues behind the pets.
@@ -182,16 +178,16 @@ These are behavior profiles, not simple color swaps. Systems that require Rain W
 rooms, creatures, campaigns, or full item simulation are adapted or omitted for the
 desktop environment.
 
-| Slugcat | CLI name | Implemented desktop traits |
-| --- | --- | --- |
-| Survivor | `white` | Standard movement and abilities |
-| Monk | `yellow` | Gentler movement characteristics |
-| Hunter | `red` | Stronger, faster physical profile |
-| Gourmand | `gourmand` | Heavy body type |
-| Artificer | `artificer` | Explosive jumps, smoke, shockwaves, and self-destruct effects |
-| SpearMaster | `spearmaster` | Needle-spear creation, aiming, and throwing |
-| Rivulet | `rivulet` | Fast running and higher, more agile jumps |
-| Saint | `saint` | Tongue firing, attachment, rope motion, and traversal |
+| Slugcat     | CLI name      | Implemented desktop traits                                    |
+| ----------- | ------------- | ------------------------------------------------------------- |
+| Survivor    | `white`       | Standard movement and abilities                               |
+| Monk        | `yellow`      | Gentler movement characteristics                              |
+| Hunter      | `red`         | Stronger, faster physical profile                             |
+| Gourmand    | `gourmand`    | Heavy body type                                               |
+| Artificer   | `artificer`   | Explosive jumps, smoke, shockwaves, and self-destruct effects |
+| SpearMaster | `spearmaster` | Needle-spear creation, aiming, and throwing                   |
+| Rivulet     | `rivulet`     | Fast running and higher, more agile jumps                     |
+| Saint       | `saint`       | Tongue firing, attachment, rope motion, and traversal         |
 
 ## Audio and Push To Meow
 

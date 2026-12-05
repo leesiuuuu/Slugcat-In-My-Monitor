@@ -34,14 +34,17 @@ namespace RainWorldDesktopPet.RainWorld
 
         public RainWorldAtlasSet TryLoadPlayerAtlas()
         {
-            if (installation == null)
+            // Atlases compiled into the exe do not depend on any install, so they
+            // share one cache entry regardless of which install (if any) was found.
+            bool ingested = IngestedAtlasStore.IsAvailable;
+            if (!ingested && installation == null)
             {
                 Status = UiLocalization.Text("Rain World 설치본을 사용할 수 없습니다.",
                     "Rain World installation is unavailable.");
                 return null;
             }
 
-            string cacheKey = installation.RootPath;
+            string cacheKey = ingested ? "<ingested>" : installation.RootPath;
             lock (PlayerAtlasCacheSync)
             {
                 CachedPlayerAtlas cached;
@@ -77,6 +80,28 @@ namespace RainWorldDesktopPet.RainWorld
 
         private RainWorldAtlasSet TryLoadPlayerAtlasUncached()
         {
+            string ingestedFailure = null;
+            try
+            {
+                RainWorldAtlasSet ingestedSet = IngestedAtlasStore.TryLoad();
+                if (ingestedSet != null)
+                {
+                    Status = UiLocalization.Text("exe에 포함된 atlas를 불러왔습니다.",
+                        "Loaded ingested atlases compiled into the exe.");
+                    return ingestedSet;
+                }
+            }
+            catch (Exception exception)
+            {
+                ingestedFailure = "Ingested atlases are damaged: " + exception.Message + ". ";
+            }
+            if (installation == null)
+            {
+                Status = (ingestedFailure ?? string.Empty) + UiLocalization.Text(
+                    "Rain World 설치본을 사용할 수 없습니다.", "Rain World installation is unavailable.");
+                return null;
+            }
+
             EmbeddedUnityAtlasProvider embedded = new EmbeddedUnityAtlasProvider(installation);
             RainWorldAtlasSet embeddedSet = embedded.TryLoadPlayerAtlases();
             if (embeddedSet != null)

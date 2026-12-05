@@ -1,6 +1,8 @@
 # Third-party DMS fixtures are kept local until redistribution terms are confirmed.
 .local-test-assets/
 assets/skins/
+# Rain World atlases extracted by tools/ingest-atlases.ps1 (original game art).
+assets/ingested/
 *.simmskin
 
 # Portable development tools downloaded for local use.

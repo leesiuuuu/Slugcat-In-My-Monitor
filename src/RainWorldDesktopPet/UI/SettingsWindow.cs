@@ -588,8 +588,7 @@ namespace RainWorldDesktopPet.UI
 
         private static bool EnsureSlugpupAvailability(GameLoop loop)
         {
-            bool available = loop != null && loop.Installation != null &&
-                loop.Installation.HasMoreSlugcatsExpansion;
+            bool available = loop != null && loop.HasMoreSlugcatsExpansion;
             if (!available && loop != null && loop.Slugcat.PupAppearance)
             {
                 // A configuration may survive after the installed game changes.

@@ -210,7 +210,12 @@ namespace RainWorldDesktopPet.Tests
                     Check(target.SelectedSlugcat.Id == SlugcatId.White, "Unknown identity did not fall back.");
                     pet.PupAppearance = true;
                     pet.Apply(target, true, null);
-                    Check(!target.Slugcat.PupAppearance, "Missing expansion must disable the saved Slugpup option.");
+                    // An ingested More Slugcats atlas makes Slugpup available even
+                    // when the install lacks the expansion.
+                    if (IngestedAtlasStore.HasMoreSlugcats)
+                        Check(target.Slugcat.PupAppearance, "Ingested MSC atlas must keep Slugpup available.");
+                    else
+                        Check(!target.Slugcat.PupAppearance, "Missing expansion must disable the saved Slugpup option.");
                     Directory.CreateDirectory(Path.GetDirectoryName(installation.MoreSlugcatsModInfoPath));
                     File.WriteAllText(installation.MoreSlugcatsModInfoPath, "{\"id\":\"moreslugcats\"}");
                     pet.Apply(target, true, null);

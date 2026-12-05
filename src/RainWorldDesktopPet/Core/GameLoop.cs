@@ -140,6 +140,18 @@ namespace RainWorldDesktopPet.Core
         public readonly SlugcatGraphics Graphics;
         public readonly SpriteRenderer Renderer;
         public readonly RainWorldInstallation Installation;
+
+        // Slugpup needs the More Slugcats atlas, either ingested into the exe or
+        // available from the install. Installation may be null when running
+        // from ingested atlases only.
+        public bool HasMoreSlugcatsExpansion
+        {
+            get
+            {
+                return IngestedAtlasStore.HasMoreSlugcats ||
+                    (Installation != null && Installation.HasMoreSlugcatsExpansion);
+            }
+        }
         public string AssetStatus { get; private set; }
         public bool DebugEnabled { get; set; }
         public bool Paused { get; set; }

@@ -55,7 +55,7 @@ namespace RainWorldDesktopPet.Core
         internal void Apply(GameLoop loop, bool invUnlocked, Action<string> warn)
         {
             loop.SetSelectedSlugcat(ResolveCharacter(invUnlocked));
-            loop.Slugcat.SetPupAppearance(PupAppearance && loop.Installation.HasMoreSlugcatsExpansion);
+            loop.Slugcat.SetPupAppearance(PupAppearance && loop.HasMoreSlugcatsExpansion);
             SlugcatSize size;
             loop.SetSize(Enum.TryParse(Size, out size) && Enum.IsDefined(typeof(SlugcatSize), size)
                 ? size : SlugcatSize.Large);
